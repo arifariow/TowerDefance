@@ -34,6 +34,17 @@ export const TURRET_CONFIGS = {
     slow: true,
     color: 0x38bdf8,
     projColor: 0x7dd3fc
+  },
+  laser: {
+    name: 'Laser Turret',
+    cost: 130,
+    range: 15,
+    fireRate: 0.45,
+    dmg: 26,
+    aoe: 0,
+    slow: false,
+    color: 0xc084fc,
+    projColor: 0xe879f9
   }
 };
 
@@ -92,6 +103,13 @@ export class TurretSystem {
       barrel.rotation.x = Math.PI / 2 - 0.18;
       barrel.position.set(0, 0.18, 0.68);
       head.add(barrel);
+    } else if (typeKey === 'laser') {
+      spinner = new THREE.Mesh(
+        new THREE.TorusGeometry(0.28, 0.08, 8, 16),
+        new THREE.MeshStandardMaterial({ color: 0xe879f9, emissive: 0xa855f7, emissiveIntensity: 0.9 })
+      );
+      spinner.position.set(0, 0.52, 0.25);
+      head.add(spinner);
     } else {
       spinner = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.32, 0),
@@ -194,6 +212,7 @@ export class TurretSystem {
           t.recoil = 1.0;
           if (t.type === 'mg') sfx.shootMG();
           else if (t.type === 'cannon') sfx.shootCannon();
+          else if (t.type === 'laser') sfx.shootLaser();
           else sfx.shootFrost();
         }
       }

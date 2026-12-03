@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Wall Defense — Semi-3D Zombie Survival</title>
-  <script type="module" crossorigin src="/assets/index-CFNJ6p-J.js"></script>
+  <script type="module" crossorigin src="/assets/index-DPdbyDLO.js"></script>
   <link rel="stylesheet" crossorigin href="/assets/index-BiBhfMun.css">
 </head>
 <body>
@@ -28,6 +28,8 @@
       <span class="icon">🧟</span>
       <span id="wave-display">Wave 1</span>
       <button id="btn-next-wave" class="mini-btn">Start</button>
+      <button id="btn-auto-wave" class="mini-btn muted" title="Auto Wave">Auto: OFF</button>
+      <button id="btn-mute" class="mini-btn muted" title="Toggle Sound">🔊</button>
     </div>
   </header>
 
@@ -71,6 +73,11 @@
       <span class="tool-icon">❄️</span>
       <span class="tool-name">Frost</span>
       <span class="tool-cost">$80</span>
+    </button>
+    <button class="tool-btn" data-tool="laser">
+      <span class="tool-icon">⚡</span>
+      <span class="tool-name">Laser</span>
+      <span class="tool-cost">$130</span>
     </button>
     <button class="tool-btn" data-tool="inspect">
       <span class="tool-icon">🔧</span>

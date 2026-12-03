@@ -50,6 +50,7 @@ const state = {
   maxCoreHp: 500,
   wave: 1,
   waveActive: false,
+  autoWave: false,
   activeTool: 'wall',
   selectedEntity: null,
   isGameOver: false
@@ -62,6 +63,18 @@ const coreHpBar = document.getElementById('core-hp-bar');
 const coreHpText = document.getElementById('core-hp-text');
 const waveEl = document.getElementById('wave-display');
 const btnNextWave = document.getElementById('btn-next-wave');
+const btnAutoWave = document.getElementById('btn-auto-wave');
+const btnMute = document.getElementById('btn-mute');
+
+// Range indicator ring for inspected turret
+const rangeRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.95, 1.0, 48),
+  new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+);
+rangeRing.rotation.x = -Math.PI / 2;
+rangeRing.position.y = 0.08;
+rangeRing.visible = false;
+scene.add(rangeRing);
 const inspectorPanel = document.getElementById('inspector-panel');
 const inspectorTitle = document.getElementById('inspector-title');
 const inspectorStats = document.getElementById('inspector-stats');
@@ -111,10 +124,22 @@ btnNextWave.addEventListener('click', () => {
   updateHUD();
 });
 
+btnAutoWave.addEventListener('click', () => {
+  state.autoWave = !state.autoWave;
+  btnAutoWave.textContent = state.autoWave ? 'Auto: ON' : 'Auto: OFF';
+  btnAutoWave.style.background = state.autoWave ? '#22c55e' : '#475569';
+});
+
+btnMute.addEventListener('click', () => {
+  sfx.muted = !sfx.muted;
+  btnMute.textContent = sfx.muted ? '🔇' : '🔊';
+});
+
 function openInspector(entity) {
   state.selectedEntity = entity;
   inspectorPanel.classList.remove('hidden');
   if (entity.type === 'wall') {
+    rangeRing.visible = false;
     const upgCost = Math.round(25 * entity.level);
     inspectorTitle.textContent = `Wall Lv.${entity.level}`;
     inspectorStats.textContent = `HP: ${Math.ceil(entity.hp)}/${entity.maxHp}`;
@@ -131,6 +156,9 @@ function openInspector(entity) {
       closeInspector();
     };
   } else {
+    rangeRing.position.set(entity.group.position.x, 0.08, entity.group.position.z);
+    rangeRing.scale.setScalar(entity.range);
+    rangeRing.visible = true;
     const upgCost = turretSystem.getUpgradeCost(entity);
     inspectorTitle.textContent = `${entity.name} Lv.${entity.level}`;
     inspectorStats.textContent = `DMG: ${entity.dmg} | Range: ${entity.range.toFixed(1)}`;
@@ -153,6 +181,7 @@ function openInspector(entity) {
 
 function closeInspector() {
   state.selectedEntity = null;
+  rangeRing.visible = false;
   inspectorPanel.classList.add('hidden');
 }
 btnCloseInspector.addEventListener('click', closeInspector);
@@ -325,6 +354,10 @@ function animate(now) {
       state.wave += 1;
       state.incomePerSec += 2;
       state.gold += 40;
+      if (state.autoWave) {
+        state.waveActive = true;
+        zombieSystem.startWave(state.wave);
+      }
       updateHUD();
     }
   }

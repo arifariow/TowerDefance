@@ -41,6 +41,7 @@ class SoundFX {
   shootMG() { this.playTone(520, 180, 0.06, 'square', 0.03); }
   shootCannon() { this.playTone(150, 40, 0.18, 'sawtooth', 0.07); }
   shootFrost() { this.playTone(760, 420, 0.1, 'sine', 0.04); }
+  shootLaser() { this.playTone(980, 320, 0.09, 'sawtooth', 0.04); }
   build() { this.playTone(280, 420, 0.08, 'triangle', 0.05); }
 }
 
