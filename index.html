@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Wall Defense — Semi-3D Zombie Survival</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Top HUD -->
+  <header id="hud-top">
+    <div class="stat-pill gold-pill">
+      <span class="icon">🪙</span>
+      <span id="gold-display">250</span>
+      <span id="income-display" class="sub-stat">(+5/s)</span>
+    </div>
+    <div class="stat-pill core-pill">
+      <span class="icon">⚡</span>
+      <div class="hp-bar-wrap">
+        <div id="core-hp-bar" class="hp-bar-fill"></div>
+      </div>
+      <span id="core-hp-text">500/500</span>
+    </div>
+    <div class="stat-pill wave-pill">
+      <span class="icon">🧟</span>
+      <span id="wave-display">Wave 1</span>
+      <button id="btn-next-wave" class="mini-btn">Start</button>
+    </div>
+  </header>
+
+  <!-- POV Switcher (Swipe or Tap) -->
+  <div id="pov-bar">
+    <button class="pov-btn" data-pov="war">⚔️ War</button>
+    <button class="pov-btn active" data-pov="defense">🛡️ Defense</button>
+    <button class="pov-btn" data-pov="resource">⚡ Resource</button>
+  </div>
+  <div id="swipe-hint">↔️ Swipe kiri/kanan untuk ganti POV</div>
+
+  <!-- Selected Entity Inspector -->
+  <div id="inspector-panel" class="hidden">
+    <div id="inspector-title">Turret Lv.1</div>
+    <div id="inspector-stats">DMG: 12 | Range: 12</div>
+    <div class="inspector-actions">
+      <button id="btn-upgrade" class="action-btn">⬆️ Upgrade ($60)</button>
+      <button id="btn-sell" class="action-btn danger">🗑️ Sell</button>
+      <button id="btn-close-inspector" class="action-btn muted">✕</button>
+    </div>
+  </div>
+
+  <!-- Bottom Build Toolbar -->
+  <footer id="hud-bottom">
+    <button class="tool-btn active" data-tool="wall">
+      <span class="tool-icon">🧱</span>
+      <span class="tool-name">Wall</span>
+      <span class="tool-cost">$15/m</span>
+    </button>
+    <button class="tool-btn" data-tool="mg">
+      <span class="tool-icon">🔫</span>
+      <span class="tool-name">MG Turret</span>
+      <span class="tool-cost">$50</span>
+    </button>
+    <button class="tool-btn" data-tool="cannon">
+      <span class="tool-icon">💥</span>
+      <span class="tool-name">Cannon</span>
+      <span class="tool-cost">$100</span>
+    </button>
+    <button class="tool-btn" data-tool="frost">
+      <span class="tool-icon">❄️</span>
+      <span class="tool-name">Frost</span>
+      <span class="tool-cost">$80</span>
+    </button>
+    <button class="tool-btn" data-tool="inspect">
+      <span class="tool-icon">🔧</span>
+      <span class="tool-name">Upgrade</span>
+      <span class="tool-cost">Tap</span>
+    </button>
+  </footer>
+
+  <!-- Game Over Modal -->
+  <div id="gameover-modal" class="hidden">
+    <div class="modal-card">
+      <h2>💀 Resource Core Hancur!</h2>
+      <p id="gameover-stats">Bertahan sampai Wave 1</p>
+      <button id="btn-restart" class="action-btn">🔄 Main Lagi</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,253 @@
+import * as THREE from 'three';
+import { sfx } from './SoundFX.js';
+
+export const TURRET_CONFIGS = {
+  mg: {
+    name: 'MG Turret',
+    cost: 50,
+    range: 13,
+    fireRate: 0.25,
+    dmg: 11,
+    aoe: 0,
+    slow: false,
+    color: 0xf59e0b,
+    projColor: 0xfef08a
+  },
+  cannon: {
+    name: 'Cannon Turret',
+    cost: 100,
+    range: 16,
+    fireRate: 1.35,
+    dmg: 42,
+    aoe: 3.2,
+    slow: false,
+    color: 0xef4444,
+    projColor: 0xf97316
+  },
+  frost: {
+    name: 'Frost Turret',
+    cost: 80,
+    range: 12,
+    fireRate: 0.75,
+    dmg: 8,
+    aoe: 2.2,
+    slow: true,
+    color: 0x38bdf8,
+    projColor: 0x7dd3fc
+  }
+};
+
+/**
+ * Manages semi-3D automatic turrets, projectiles, and upgrades.
+ */
+export class TurretSystem {
+  constructor(scene, zombieSystem, effectsSystem) {
+    this.scene = scene;
+    this.zombieSystem = zombieSystem;
+    this.effectsSystem = effectsSystem;
+    this.turrets = [];
+    this.projectiles = [];
+  }
+
+  addTurret(typeKey, pos) {
+    const cfg = TURRET_CONFIGS[typeKey];
+    if (!cfg) return null;
+
+    const group = new THREE.Group();
+    group.position.set(pos.x, 0, pos.z);
+
+    const base = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.75, 0.9, 0.6, 12),
+      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 })
+    );
+    base.position.y = 0.3;
+    base.castShadow = true;
+    group.add(base);
+
+    const head = new THREE.Group();
+    head.position.y = 0.85;
+
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.85, 0.55, 0.9),
+      new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.5 })
+    );
+    body.castShadow = true;
+    head.add(body);
+
+    let spinner = null;
+    if (typeKey === 'mg') {
+      const bMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6 });
+      const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.95, 8), bMat);
+      b1.rotation.x = Math.PI / 2;
+      b1.position.set(-0.16, 0.05, 0.65);
+      const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.95, 8), bMat);
+      b2.rotation.x = Math.PI / 2;
+      b2.position.set(0.16, 0.05, 0.65);
+      head.add(b1, b2);
+    } else if (typeKey === 'cannon') {
+      const barrel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.28, 1.15, 10),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7 })
+      );
+      barrel.rotation.x = Math.PI / 2 - 0.18;
+      barrel.position.set(0, 0.18, 0.68);
+      head.add(barrel);
+    } else {
+      spinner = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.32, 0),
+        new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.7 })
+      );
+      spinner.position.set(0, 0.55, 0);
+      head.add(spinner);
+    }
+
+    group.add(head);
+    this.scene.add(group);
+
+    const turret = {
+      id: Math.random().toString(36).slice(2),
+      type: typeKey,
+      name: cfg.name,
+      level: 1,
+      dmg: cfg.dmg,
+      range: cfg.range,
+      fireRate: cfg.fireRate,
+      aoe: cfg.aoe,
+      slow: cfg.slow,
+      projColor: cfg.projColor,
+      cooldown: 0,
+      recoil: 0,
+      totalSpent: cfg.cost,
+      group,
+      head,
+      spinner
+    };
+    this.turrets.push(turret);
+    return turret;
+  }
+
+  getUpgradeCost(turret) {
+    return Math.round(45 * Math.pow(1.5, turret.level - 1));
+  }
+
+  upgradeTurret(turret) {
+    const cost = this.getUpgradeCost(turret);
+    turret.level += 1;
+    turret.dmg = Math.round(turret.dmg * 1.35);
+    turret.range += 1.0;
+    turret.fireRate = Math.max(0.12, turret.fireRate * 0.92);
+    turret.totalSpent += cost;
+    turret.group.scale.setScalar(1 + (turret.level - 1) * 0.08);
+  }
+
+  removeTurret(turret) {
+    this.scene.remove(turret.group);
+    this.turrets = this.turrets.filter((t) => t !== turret);
+  }
+
+  spawnProjectile(turret, target) {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(turret.aoe > 0 ? 0.24 : 0.14, 8, 8),
+      new THREE.MeshBasicMaterial({ color: turret.projColor })
+    );
+    mesh.position.copy(turret.group.position).add(new THREE.Vector3(0, 0.95, 0));
+    this.scene.add(mesh);
+
+    this.projectiles.push({
+      mesh,
+      target,
+      speed: 24,
+      dmg: turret.dmg,
+      aoe: turret.aoe,
+      slow: turret.slow
+    });
+  }
+
+  update(dt, onGoldEarned) {
+    for (const t of this.turrets) {
+      if (t.cooldown > 0) t.cooldown -= dt;
+      if (t.spinner) t.spinner.rotation.y += dt * 2.5;
+      if (t.recoil > 0) {
+        t.recoil = Math.max(0, t.recoil - dt * 5);
+        t.head.position.z = -t.recoil * 0.18;
+      }
+
+      // Find nearest zombie in range
+      let nearest = null;
+      let minDist = t.range;
+      for (const z of this.zombieSystem.zombies) {
+        const d = t.group.position.distanceTo(z.group.position);
+        if (d <= minDist) {
+          minDist = d;
+          nearest = z;
+        }
+      }
+
+      if (nearest) {
+        const dx = nearest.group.position.x - t.group.position.x;
+        const dz = nearest.group.position.z - t.group.position.z;
+        t.head.rotation.y = Math.atan2(dx, dz);
+
+        if (t.cooldown <= 0) {
+          this.spawnProjectile(t, nearest);
+          t.cooldown = t.fireRate;
+          t.recoil = 1.0;
+          if (t.type === 'mg') sfx.shootMG();
+          else if (t.type === 'cannon') sfx.shootCannon();
+          else sfx.shootFrost();
+        }
+      }
+    }
+
+    // Update projectiles
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      if (!this.zombieSystem.zombies.includes(p.target)) {
+        this.scene.remove(p.mesh);
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+
+      const targetPos = p.target.group.position.clone().add(new THREE.Vector3(0, 0.9, 0));
+      const dir = targetPos.clone().sub(p.mesh.position);
+      const dist = dir.length();
+
+      if (dist < 0.6) {
+        // Hit!
+        if (this.effectsSystem) {
+          this.effectsSystem.spawnBurst(
+            p.mesh.position,
+            p.aoe > 0 ? 0xf97316 : 0xfef08a,
+            p.aoe > 0 ? 12 : 5,
+            p.aoe > 0 ? 6 : 3.5
+          );
+        }
+        if (p.aoe > 0) {
+          for (const z of [...this.zombieSystem.zombies]) {
+            if (z.group.position.distanceTo(p.target.group.position) <= p.aoe) {
+              if (p.slow) this.zombieSystem.applySlow(z, 2.5);
+              const reward = this.zombieSystem.damageZombie(z, p.dmg);
+              if (reward > 0) onGoldEarned(reward);
+            }
+          }
+        } else {
+          if (p.slow) this.zombieSystem.applySlow(p.target, 2.5);
+          const reward = this.zombieSystem.damageZombie(p.target, p.dmg);
+          if (reward > 0) onGoldEarned(reward);
+        }
+        this.scene.remove(p.mesh);
+        this.projectiles.splice(i, 1);
+      } else {
+        dir.normalize();
+        p.mesh.position.addScaledVector(dir, p.speed * dt);
+      }
+    }
+  }
+
+  clearAll() {
+    for (const t of this.turrets) this.scene.remove(t.group);
+    for (const p of this.projectiles) this.scene.remove(p.mesh);
+    this.turrets = [];
+    this.projectiles = [];
+  }
+}
