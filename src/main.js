@@ -7,6 +7,7 @@ import { TurretSystem, TURRET_CONFIGS } from './game/TurretSystem.js';
 import { EffectsSystem } from './game/EffectsSystem.js';
 import { HeroSystem } from './game/HeroSystem.js';
 import { EventSystem } from './game/EventSystem.js';
+import { EconomySystem, ECONOMY_CONFIGS } from './game/EconomySystem.js';
 import { sfx } from './game/SoundFX.js';
 import { ICONS } from './game/Icons.js';
 
@@ -44,13 +45,14 @@ const wallSystem = new WallSystem(scene);
 const zombieSystem = new ZombieSystem(scene, wallSystem);
 const effectsSystem = new EffectsSystem(scene);
 const turretSystem = new TurretSystem(scene, zombieSystem, effectsSystem);
-const heroSystem = new HeroSystem(scene, zombieSystem, effectsSystem);
+const heroSystem = new HeroSystem(scene, zombieSystem, effectsSystem, wallSystem);
 const eventSystem = new EventSystem();
+const economySystem = new EconomySystem(scene);
 
 // Game State
 const state = {
   gold: 250,
-  incomePerSec: 5,
+  incomePerSec: 2,
   coreLevel: 1,
   coreHp: 500,
   maxCoreHp: 500,
@@ -87,6 +89,40 @@ rangeRing.rotation.x = -Math.PI / 2;
 rangeRing.position.y = 0.08;
 rangeRing.visible = false;
 scene.add(rangeRing);
+
+// Invalid placement red warning ring
+const invalidRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.9, 1.35, 24),
+  new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+);
+invalidRing.rotation.x = -Math.PI / 2;
+invalidRing.position.y = 0.12;
+invalidRing.visible = false;
+scene.add(invalidRing);
+let invalidRingTimer = 0;
+
+function isPlacementValid(pt) {
+  if (pt.length() < 3.4) return false;
+  for (const t of turretSystem.turrets) {
+    if (t.group.position.distanceTo(pt) < 2.0) return false;
+  }
+  for (const b of economySystem.buildings) {
+    if (b.group.position.distanceTo(pt) < 2.3) return false;
+  }
+  for (const w of wallSystem.segments) {
+    const res = wallSystem.closestPointOnSegment(pt, w.start, w.end);
+    if (res.dist < 1.2) return false;
+  }
+  return true;
+}
+
+function showInvalidPlacement(pt) {
+  invalidRing.position.set(pt.x, 0.12, pt.z);
+  invalidRing.visible = true;
+  invalidRingTimer = 0.45;
+  sfx.playTone(120, 80, 0.12, 'sawtooth', 0.05);
+  eventBanner.textContent = 'Tidak bisa menumpuk bangunan di area ini!';
+}
 const inspectorPanel = document.getElementById('inspector-panel');
 const inspectorTitle = document.getElementById('inspector-title');
 const inspectorStats = document.getElementById('inspector-stats');
@@ -197,15 +233,6 @@ document.querySelectorAll('.weapon-btn[data-weapon]').forEach((btn) => {
   });
 });
 
-document.getElementById('btn-buy-mine').addEventListener('click', () => {
-  if (state.gold < 90 || state.isGameOver) return;
-  state.gold -= 90;
-  state.incomePerSec += 3;
-  sfx.build();
-  eventBanner.textContent = 'Gold Mine dibangun (+3 Gold/s)!';
-  updateHUD();
-});
-
 document.getElementById('btn-repair-all').addEventListener('click', () => {
   if (state.gold < 50 || state.isGameOver) return;
   state.gold -= 50;
@@ -250,7 +277,7 @@ function openInspector(entity) {
     rangeRing.visible = true;
     const upgCost = turretSystem.getUpgradeCost(entity);
     inspectorTitle.textContent = `${entity.name} Lv.${entity.level}`;
-    inspectorStats.textContent = `DMG: ${entity.dmg} | Range: ${entity.range.toFixed(1)}`;
+    inspectorStats.textContent = `HP: ${entity.hp}/${entity.maxHp} | DMG: ${entity.dmg} | Range: ${entity.range.toFixed(1)}`;
     btnUpgrade.textContent = `Upgrade ($${upgCost})`;
     btnUpgrade.onclick = () => {
       if (state.gold < upgCost) return;
@@ -326,9 +353,25 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
     }
     if (found) openInspector(found);
     else closeInspector();
+  } else if (ECONOMY_CONFIGS[state.activeTool]) {
+    const cfg = ECONOMY_CONFIGS[state.activeTool];
+    if (!isPlacementValid(pt)) {
+      showInvalidPlacement(pt);
+      return;
+    }
+    if (state.gold >= cfg.cost) {
+      state.gold -= cfg.cost;
+      economySystem.addBuilding(state.activeTool, pt);
+      state.incomePerSec += cfg.income;
+      sfx.build();
+      updateHUD();
+    }
   } else if (TURRET_CONFIGS[state.activeTool]) {
     const cfg = TURRET_CONFIGS[state.activeTool];
-    if (pt.length() < 3.0) return; // Don't place directly on core
+    if (!isPlacementValid(pt)) {
+      showInvalidPlacement(pt);
+      return;
+    }
     if (state.gold >= cfg.cost) {
       state.gold -= cfg.cost;
       turretSystem.addTurret(state.activeTool, pt);
@@ -384,10 +427,11 @@ document.getElementById('btn-restart').addEventListener('click', () => {
   zombieSystem.clearAll();
   turretSystem.clearAll();
   effectsSystem.clearAll();
+  economySystem.clearAll();
   eventSystem.activeEvent = null;
   heroSystem.moveTo(new THREE.Vector3(0, 0, 4.5));
   state.gold = 250;
-  state.incomePerSec = 5;
+  state.incomePerSec = 2;
   state.coreLevel = 1;
   state.coreHp = 500;
   state.maxCoreHp = 500;
@@ -419,6 +463,10 @@ function animate(now) {
   camCtrl.update(dt);
   world.update(dt, elapsed);
   effectsSystem.update(dt);
+  if (invalidRingTimer > 0) {
+    invalidRingTimer -= dt;
+    if (invalidRingTimer <= 0) invalidRing.visible = false;
+  }
 
   if (!state.isGameOver) {
     // Passive income from Resource Core

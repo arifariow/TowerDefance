@@ -191,15 +191,16 @@ html, body {
   bottom: 10px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(15, 23, 42, 0.85);
+  background: rgba(15, 23, 42, 0.88);
   backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 999px;
-  padding: 6px 16px;
+  border-radius: 16px;
+  padding: 6px 14px;
   font-size: 12px;
   font-weight: 600;
   color: #38bdf8;
   z-index: 10;
+  max-width: calc(100vw - 170px);
 }
 
 .svg-slot {
@@ -234,16 +235,17 @@ html, body {
 
 #inspector-panel {
   position: fixed;
-  bottom: 16px;
+  bottom: 68px;
   left: 50%;
   transform: translateX(-50%);
   background: rgba(15, 23, 42, 0.94);
   border: 1px solid rgba(56, 189, 248, 0.45);
   border-radius: 14px;
   padding: 10px 14px;
-  z-index: 15;
+  z-index: 20;
   text-align: center;
-  min-width: 220px;
+  min-width: 210px;
+  max-width: calc(100vw - 170px);
 }
 
 #inspector-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; }

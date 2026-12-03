@@ -45,6 +45,28 @@ export const TURRET_CONFIGS = {
     slow: false,
     color: 0xc084fc,
     projColor: 0xe879f9
+  },
+  flame: {
+    name: 'Flame Turret',
+    cost: 115,
+    range: 8.5,
+    fireRate: 0.14,
+    dmg: 9,
+    aoe: 2.0,
+    slow: false,
+    color: 0xf97316,
+    projColor: 0xfb923c
+  },
+  sniper: {
+    name: 'Sniper Tower',
+    cost: 140,
+    range: 24,
+    fireRate: 1.5,
+    dmg: 85,
+    aoe: 0,
+    slow: false,
+    color: 0x22c55e,
+    projColor: 0x4ade80
   }
 };
 
@@ -128,6 +150,8 @@ export class TurretSystem {
       type: typeKey,
       name: cfg.name,
       level: 1,
+      hp: 120,
+      maxHp: 120,
       dmg: cfg.dmg,
       range: cfg.range,
       fireRate: cfg.fireRate,

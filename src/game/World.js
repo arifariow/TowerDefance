@@ -57,7 +57,7 @@ export function createWorld(scene) {
 
   const groundTex = new THREE.CanvasTexture(canvas);
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(90, 90),
+    new THREE.PlaneGeometry(130, 130),
     new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95 })
   );
   ground.rotation.x = -Math.PI / 2;
@@ -135,9 +135,9 @@ export function createWorld(scene) {
   const leafMat = new THREE.MeshStandardMaterial({ color: 0x2d6a32, roughness: 0.85 });
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
 
-  for (let i = 0; i < 28; i++) {
-    const angle = (i / 28) * Math.PI * 2 + Math.random() * 0.2;
-    const dist = 32 + Math.random() * 9;
+  for (let i = 0; i < 40; i++) {
+    const angle = (i / 40) * Math.PI * 2 + Math.random() * 0.2;
+    const dist = 42 + Math.random() * 14;
     const x = Math.cos(angle) * dist;
     const z = Math.sin(angle) * dist;
 

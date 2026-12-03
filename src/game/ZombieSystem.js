@@ -4,6 +4,8 @@ const ZOMBIE_TYPES = {
   normal: { hp: 45, speed: 3.2, dmg: 12, reward: 12, color: 0x4d7c0f, scale: 1.0 },
   runner: { hp: 28, speed: 5.4, dmg: 9, reward: 15, color: 0xa3e635, scale: 0.85 },
   brute: { hp: 160, speed: 1.9, dmg: 28, reward: 35, color: 0x15803d, scale: 1.45 },
+  spitter: { hp: 55, speed: 4.0, dmg: 18, reward: 20, color: 0x9333ea, scale: 0.95 },
+  exploder: { hp: 70, speed: 4.5, dmg: 45, reward: 26, color: 0xea580c, scale: 1.1 },
   boss: { hp: 520, speed: 1.4, dmg: 55, reward: 120, color: 0x991b1b, scale: 2.0 }
 };
 
@@ -28,6 +30,8 @@ export class ZombieSystem {
       let type = 'normal';
       if (w >= 2 && i % 4 === 0) type = 'runner';
       if (w >= 3 && i % 7 === 0) type = 'brute';
+      if (w >= 4 && i % 6 === 0) type = 'spitter';
+      if (w >= 5 && i % 9 === 0) type = 'exploder';
       this.spawnQueue.push(type);
     }
     if (w % 5 === 0) {

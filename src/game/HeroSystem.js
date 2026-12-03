@@ -13,10 +13,11 @@ export const HERO_WEAPONS = {
  * holds a customizable 3D weapon, and auto-fires at nearby zombies.
  */
 export class HeroSystem {
-  constructor(scene, zombieSystem, effectsSystem) {
+  constructor(scene, zombieSystem, effectsSystem, wallSystem) {
     this.scene = scene;
     this.zombieSystem = zombieSystem;
     this.effectsSystem = effectsSystem;
+    this.wallSystem = wallSystem;
     this.weaponKey = 'rifle';
     this.cooldown = 0;
     this.speed = 7.5;
@@ -55,6 +56,17 @@ export class HeroSystem {
     this.weaponMesh.position.set(0.42, 1.05, 0.35);
 
     this.group.add(torso, head, helmet, this.weaponMesh);
+
+    // Hero Vision & Auto-Aim Range Ring (Dota-style)
+    this.visionRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.96, 1.0, 48),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.35 })
+    );
+    this.visionRing.rotation.x = -Math.PI / 2;
+    this.visionRing.position.y = 0.06;
+    this.visionRing.scale.setScalar(HERO_WEAPONS.rifle.range);
+    this.group.add(this.visionRing);
+
     this.scene.add(this.group);
 
     // Move target marker
@@ -73,6 +85,7 @@ export class HeroSystem {
     this.weaponKey = key;
     const cfg = HERO_WEAPONS[key];
     this.weaponMesh.material.color.setHex(cfg.color);
+    this.visionRing.scale.setScalar(cfg.range);
     this.weaponMesh.scale.set(
       key === 'rocket' ? 1.6 : 1.0,
       key === 'rocket' ? 1.5 : 1.0,
@@ -89,12 +102,25 @@ export class HeroSystem {
   update(dt, onGoldEarned) {
     if (this.cooldown > 0) this.cooldown -= dt;
 
-    // Move toward targetPos
+    // Move toward targetPos with obstacle avoidance around walls
     const toTarget = this.targetPos.clone().sub(this.group.position);
     toTarget.y = 0;
     const dist = toTarget.length();
     if (dist > 0.25) {
       toTarget.normalize();
+      if (this.wallSystem) {
+        for (const seg of this.wallSystem.segments) {
+          const res = this.wallSystem.closestPointOnSegment(this.group.position, seg.start, seg.end);
+          if (res.dist < 1.25) {
+            const away = this.group.position.clone().sub(res.point);
+            away.y = 0;
+            if (away.lengthSq() > 0.001) {
+              away.normalize();
+              toTarget.addScaledVector(away, 1.4).normalize();
+            }
+          }
+        }
+      }
       this.group.position.addScaledVector(toTarget, this.speed * dt);
       this.group.rotation.y = Math.atan2(toTarget.x, toTarget.z);
       this.bobPhase += dt * 14;

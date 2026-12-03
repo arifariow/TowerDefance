@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Wall Defense — Semi-3D Zombie Survival</title>
-  <script type="module" crossorigin src="/assets/index-CTDj6c8Y.js"></script>
-  <link rel="stylesheet" crossorigin href="/assets/index-Dgim26mD.css">
+  <script type="module" crossorigin src="/assets/index-CkasQqWq.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-1xMGzmko.css">
 </head>
 <body>
   <div id="game-container"></div>
@@ -42,9 +42,36 @@
     <button class="pov-btn" data-pov="resource"><span class="svg-slot" data-icon="resource"></span> Resource</button>
   </div>
 
-  <!-- Left Sidebar Build & Tool Panel -->
+  <!-- Left Sidebar: Economy & Civilian Buildings -->
   <aside id="sidebar-left">
-    <div class="sidebar-title">BUILD</div>
+    <div class="sidebar-title">ECONOMY</div>
+    <button class="tool-btn" data-tool="farm">
+      <span class="svg-slot" data-icon="gold"></span>
+      <span class="tool-name">Farm</span>
+      <span class="tool-cost">$60 (+2/s)</span>
+    </button>
+    <button class="tool-btn" data-tool="house">
+      <span class="svg-slot" data-icon="core"></span>
+      <span class="tool-name">Rumah</span>
+      <span class="tool-cost">$100 (+4/s)</span>
+    </button>
+    <button class="tool-btn" data-tool="shop">
+      <span class="svg-slot" data-icon="gold"></span>
+      <span class="tool-name">Toko</span>
+      <span class="tool-cost">$160 (+7/s)</span>
+    </button>
+    <button class="tool-btn" data-tool="bank">
+      <span class="svg-slot" data-icon="gold"></span>
+      <span class="tool-name">Bank</span>
+      <span class="tool-cost">$240 (+12/s)</span>
+    </button>
+    <div class="sidebar-divider"></div>
+    <button id="btn-repair-all" class="weapon-btn">Repair ($50)</button>
+  </aside>
+
+  <!-- Right Sidebar: Defense & Turrets -->
+  <aside id="sidebar-right">
+    <div class="sidebar-title">DEFENSE</div>
     <button class="tool-btn active" data-tool="wall">
       <span class="svg-slot" data-icon="wall"></span>
       <span class="tool-name">Wall</span>
@@ -70,10 +97,15 @@
       <span class="tool-name">Laser</span>
       <span class="tool-cost">$130</span>
     </button>
-    <button class="tool-btn" data-tool="hero">
-      <span class="svg-slot" data-icon="war"></span>
-      <span class="tool-name">Move Hero</span>
-      <span class="tool-cost">Click</span>
+    <button class="tool-btn" data-tool="flame">
+      <span class="svg-slot" data-icon="cannon"></span>
+      <span class="tool-name">Flame</span>
+      <span class="tool-cost">$115</span>
+    </button>
+    <button class="tool-btn" data-tool="sniper">
+      <span class="svg-slot" data-icon="mg"></span>
+      <span class="tool-name">Sniper</span>
+      <span class="tool-cost">$140</span>
     </button>
     <div class="sidebar-divider"></div>
     <button class="tool-btn" data-tool="inspect">
@@ -83,22 +115,17 @@
     </button>
   </aside>
 
-  <!-- Right Sidebar: Hero Weapon & Support -->
-  <aside id="sidebar-right">
-    <div class="sidebar-title">HERO GUN</div>
+  <!-- Bottom Bar: Avatar / Hero Controls & Event Status -->
+  <footer id="bottom-bar" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center">
+    <button class="tool-btn" data-tool="hero" style="flex-direction:row;min-width:auto;padding:4px 8px;gap:4px">
+      <span class="svg-slot" data-icon="war"></span>
+      <span class="tool-name">Move Hero</span>
+    </button>
     <button class="weapon-btn active" data-weapon="rifle">Rifle</button>
     <button class="weapon-btn" data-weapon="shotgun">Shotgun</button>
     <button class="weapon-btn" data-weapon="sniper">Sniper</button>
     <button class="weapon-btn" data-weapon="rocket">Rocket</button>
-    <div class="sidebar-divider"></div>
-    <div class="sidebar-title">SUPPORT</div>
-    <button id="btn-buy-mine" class="weapon-btn">Mine ($90)</button>
-    <button id="btn-repair-all" class="weapon-btn">Repair ($50)</button>
-  </aside>
-
-  <!-- Bottom Event & Status Bar -->
-  <footer id="bottom-bar">
-    <span id="event-banner">Status: Pertahanan Siap</span>
+    <span id="event-banner" style="margin-left:6px">Status: Pertahanan Siap</span>
   </footer>
 
   <!-- Selected Entity Inspector -->
