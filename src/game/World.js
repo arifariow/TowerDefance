@@ -105,6 +105,28 @@ export function createWorld(scene) {
     crate.castShadow = true;
     coreGroup.add(crate);
   }
+
+  // Defense perimeter beacons & sandbag bunkers around the base
+  const beacons = [];
+  const bunkerMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 });
+  for (let b = 0; b < 6; b++) {
+    const ang = (b / 6) * Math.PI * 2;
+    const bx = Math.cos(ang) * 5.8;
+    const bz = Math.sin(ang) * 5.8;
+    const sandbag = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.55, 0.7), bunkerMat);
+    sandbag.position.set(bx, 0.27, bz);
+    sandbag.rotation.y = -ang + Math.PI / 2;
+    sandbag.castShadow = true;
+    scene.add(sandbag);
+
+    const beaconLight = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+    );
+    beaconLight.position.set(bx, 0.72, bz);
+    scene.add(beaconLight);
+    beacons.push({ mesh: beaconLight, phase: b * 1.1 });
+  }
   scene.add(coreGroup);
 
   // Varied perimeter props: swaying trees, rocks, bushes
@@ -153,6 +175,11 @@ export function createWorld(scene) {
 
       for (const item of swayObjects) {
         item.obj.rotation.z = Math.sin(elapsed * 1.6 + item.phase) * 0.04;
+      }
+
+      for (const b of beacons) {
+        const glow = 0.5 + 0.5 * Math.sin(elapsed * 4 + b.phase);
+        b.mesh.scale.setScalar(0.8 + glow * 0.45);
       }
     }
   };

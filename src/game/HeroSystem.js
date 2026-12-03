@@ -1,0 +1,178 @@
+import * as THREE from 'three';
+import { sfx } from './SoundFX.js';
+
+export const HERO_WEAPONS = {
+  rifle: { name: 'Assault Rifle', dmg: 18, range: 14, fireRate: 0.28, color: 0x38bdf8, pellets: 1, aoe: 0 },
+  shotgun: { name: 'Shotgun', dmg: 14, range: 9, fireRate: 0.75, color: 0xf59e0b, pellets: 4, aoe: 0 },
+  sniper: { name: 'Sniper', dmg: 65, range: 24, fireRate: 1.35, color: 0x22c55e, pellets: 1, aoe: 0 },
+  rocket: { name: 'Rocket', dmg: 55, range: 17, fireRate: 1.5, color: 0xef4444, pellets: 1, aoe: 3.5 }
+};
+
+/**
+ * Semi-3D Defender Hero that can be clicked-to-move on the 2D map,
+ * holds a customizable 3D weapon, and auto-fires at nearby zombies.
+ */
+export class HeroSystem {
+  constructor(scene, zombieSystem, effectsSystem) {
+    this.scene = scene;
+    this.zombieSystem = zombieSystem;
+    this.effectsSystem = effectsSystem;
+    this.weaponKey = 'rifle';
+    this.cooldown = 0;
+    this.speed = 7.5;
+    this.targetPos = new THREE.Vector3(0, 0, 4.5);
+    this.projectiles = [];
+    this.bobPhase = 0;
+
+    this.group = new THREE.Group();
+    this.group.position.copy(this.targetPos);
+
+    // Body
+    const torso = new THREE.Mesh(
+      new THREE.BoxGeometry(0.65, 0.95, 0.42),
+      new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 })
+    );
+    torso.position.y = 0.9;
+    torso.castShadow = true;
+
+    const head = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.46, 0.46),
+      new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.7 })
+    );
+    head.position.y = 1.65;
+    head.castShadow = true;
+
+    const helmet = new THREE.Mesh(
+      new THREE.BoxGeometry(0.52, 0.22, 0.52),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4 })
+    );
+    helmet.position.y = 1.88;
+
+    this.weaponMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.18, 0.95),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.6 })
+    );
+    this.weaponMesh.position.set(0.42, 1.05, 0.35);
+
+    this.group.add(torso, head, helmet, this.weaponMesh);
+    this.scene.add(this.group);
+
+    // Move target marker
+    this.marker = new THREE.Mesh(
+      new THREE.RingGeometry(0.35, 0.5, 20),
+      new THREE.MeshBasicMaterial({ color: 0x4ade80, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
+    );
+    this.marker.rotation.x = -Math.PI / 2;
+    this.marker.position.y = 0.08;
+    this.marker.visible = false;
+    this.scene.add(this.marker);
+  }
+
+  setWeapon(key) {
+    if (!HERO_WEAPONS[key]) return;
+    this.weaponKey = key;
+    const cfg = HERO_WEAPONS[key];
+    this.weaponMesh.material.color.setHex(cfg.color);
+    this.weaponMesh.scale.set(
+      key === 'rocket' ? 1.6 : 1.0,
+      key === 'rocket' ? 1.5 : 1.0,
+      key === 'sniper' ? 1.5 : key === 'shotgun' ? 0.8 : 1.0
+    );
+  }
+
+  moveTo(pos) {
+    this.targetPos.set(pos.x, 0, pos.z);
+    this.marker.position.set(pos.x, 0.08, pos.z);
+    this.marker.visible = true;
+  }
+
+  update(dt, onGoldEarned) {
+    if (this.cooldown > 0) this.cooldown -= dt;
+
+    // Move toward targetPos
+    const toTarget = this.targetPos.clone().sub(this.group.position);
+    toTarget.y = 0;
+    const dist = toTarget.length();
+    if (dist > 0.25) {
+      toTarget.normalize();
+      this.group.position.addScaledVector(toTarget, this.speed * dt);
+      this.group.rotation.y = Math.atan2(toTarget.x, toTarget.z);
+      this.bobPhase += dt * 14;
+      this.group.position.y = Math.abs(Math.sin(this.bobPhase)) * 0.15;
+    } else {
+      this.group.position.y = 0;
+      this.marker.visible = false;
+    }
+
+    // Auto-target nearest zombie
+    const cfg = HERO_WEAPONS[this.weaponKey];
+    let nearest = null;
+    let minDist = cfg.range;
+    for (const z of this.zombieSystem.zombies) {
+      const d = this.group.position.distanceTo(z.group.position);
+      if (d <= minDist) {
+        minDist = d;
+        nearest = z;
+      }
+    }
+
+    if (nearest) {
+      const dx = nearest.group.position.x - this.group.position.x;
+      const dz = nearest.group.position.z - this.group.position.z;
+      this.group.rotation.y = Math.atan2(dx, dz);
+
+      if (this.cooldown <= 0) {
+        for (let p = 0; p < cfg.pellets; p++) {
+          const mesh = new THREE.Mesh(
+            new THREE.SphereGeometry(cfg.aoe > 0 ? 0.22 : 0.12, 6, 6),
+            new THREE.MeshBasicMaterial({ color: cfg.color })
+          );
+          mesh.position.copy(this.group.position).add(new THREE.Vector3(0, 1.1, 0));
+          this.scene.add(mesh);
+          this.projectiles.push({
+            mesh,
+            target: nearest,
+            speed: 26,
+            dmg: cfg.dmg,
+            aoe: cfg.aoe,
+            color: cfg.color
+          });
+        }
+        if (this.weaponKey === 'rocket') sfx.shootCannon();
+        else sfx.shootMG();
+        this.cooldown = cfg.fireRate;
+      }
+    }
+
+    // Update hero projectiles
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      if (!this.zombieSystem.zombies.includes(p.target)) {
+        this.scene.remove(p.mesh);
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+      const targetPos = p.target.group.position.clone().add(new THREE.Vector3(0, 0.9, 0));
+      const dir = targetPos.clone().sub(p.mesh.position);
+      if (dir.length() < 0.65) {
+        if (this.effectsSystem) this.effectsSystem.spawnBurst(p.mesh.position, p.color, p.aoe > 0 ? 12 : 5, 5);
+        if (p.aoe > 0) {
+          for (const z of [...this.zombieSystem.zombies]) {
+            if (z.group.position.distanceTo(p.target.group.position) <= p.aoe) {
+              const r = this.zombieSystem.damageZombie(z, p.dmg);
+              if (r > 0) onGoldEarned(r);
+            }
+          }
+        } else {
+          const r = this.zombieSystem.damageZombie(p.target, p.dmg);
+          if (r > 0) onGoldEarned(r);
+        }
+        this.scene.remove(p.mesh);
+        this.projectiles.splice(i, 1);
+      } else {
+        dir.normalize();
+        p.mesh.position.addScaledVector(dir, p.speed * dt);
+      }
+    }
+  }
+}

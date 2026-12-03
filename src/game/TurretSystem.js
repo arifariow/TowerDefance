@@ -58,6 +58,7 @@ export class TurretSystem {
     this.effectsSystem = effectsSystem;
     this.turrets = [];
     this.projectiles = [];
+    this.beams = [];
   }
 
   addTurret(typeKey, pos) {
@@ -207,13 +208,17 @@ export class TurretSystem {
         t.head.rotation.y = Math.atan2(dx, dz);
 
         if (t.cooldown <= 0) {
-          this.spawnProjectile(t, nearest);
+          if (t.type === 'laser') {
+            this.fireLaserBeam(t, nearest, onGoldEarned);
+            sfx.shootLaser();
+          } else {
+            this.spawnProjectile(t, nearest);
+            if (t.type === 'mg') sfx.shootMG();
+            else if (t.type === 'cannon') sfx.shootCannon();
+            else sfx.shootFrost();
+          }
           t.cooldown = t.fireRate;
           t.recoil = 1.0;
-          if (t.type === 'mg') sfx.shootMG();
-          else if (t.type === 'cannon') sfx.shootCannon();
-          else if (t.type === 'laser') sfx.shootLaser();
-          else sfx.shootFrost();
         }
       }
     }
@@ -236,10 +241,13 @@ export class TurretSystem {
         if (this.effectsSystem) {
           this.effectsSystem.spawnBurst(
             p.mesh.position,
-            p.aoe > 0 ? 0xf97316 : 0xfef08a,
+            p.aoe > 0 ? (p.slow ? 0x38bdf8 : 0xf97316) : 0xfef08a,
             p.aoe > 0 ? 12 : 5,
             p.aoe > 0 ? 6 : 3.5
           );
+          if (p.aoe > 0) {
+            this.effectsSystem.spawnRing(p.mesh.position, p.slow ? 0x38bdf8 : 0xf97316, p.aoe);
+          }
         }
         if (p.aoe > 0) {
           for (const z of [...this.zombieSystem.zombies]) {
@@ -261,12 +269,51 @@ export class TurretSystem {
         p.mesh.position.addScaledVector(dir, p.speed * dt);
       }
     }
+
+    // Update laser beams
+    for (let i = this.beams.length - 1; i >= 0; i--) {
+      const b = this.beams[i];
+      b.life -= dt;
+      if (b.life <= 0) {
+        this.scene.remove(b.mesh);
+        this.beams.splice(i, 1);
+      } else {
+        b.mesh.material.opacity = b.life / 0.14;
+      }
+    }
+  }
+
+  fireLaserBeam(turret, target, onGoldEarned) {
+    const start = turret.group.position.clone().add(new THREE.Vector3(0, 1.35, 0));
+    const end = target.group.position.clone().add(new THREE.Vector3(0, 0.9, 0));
+    const dist = start.distanceTo(end);
+
+    const beamGeo = new THREE.CylinderGeometry(0.06, 0.06, dist, 6);
+    beamGeo.rotateX(Math.PI / 2);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xe879f9,
+      transparent: true,
+      opacity: 1.0
+    });
+    const mesh = new THREE.Mesh(beamGeo, beamMat);
+    mesh.position.copy(start).lerp(end, 0.5);
+    mesh.lookAt(end);
+    this.scene.add(mesh);
+    this.beams.push({ mesh, life: 0.14 });
+
+    if (this.effectsSystem) {
+      this.effectsSystem.spawnBurst(end, 0xe879f9, 5, 3);
+    }
+    const reward = this.zombieSystem.damageZombie(target, turret.dmg);
+    if (reward > 0) onGoldEarned(reward);
   }
 
   clearAll() {
     for (const t of this.turrets) this.scene.remove(t.group);
     for (const p of this.projectiles) this.scene.remove(p.mesh);
+    for (const b of this.beams) this.scene.remove(b.mesh);
     this.turrets = [];
     this.projectiles = [];
+    this.beams = [];
   }
 }

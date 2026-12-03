@@ -12,85 +12,143 @@
   <!-- Top HUD -->
   <header id="hud-top">
     <div class="stat-pill gold-pill">
-      <span class="icon">🪙</span>
+      <span class="svg-slot" data-icon="gold"></span>
       <span id="gold-display">250</span>
       <span id="income-display" class="sub-stat">(+5/s)</span>
     </div>
     <div class="stat-pill core-pill">
-      <span class="icon">⚡</span>
+      <span class="svg-slot" data-icon="core"></span>
       <div class="hp-bar-wrap">
         <div id="core-hp-bar" class="hp-bar-fill"></div>
       </div>
       <span id="core-hp-text">500/500</span>
+      <button id="btn-upg-core" class="mini-btn" style="background:#0284c7" title="Upgrade Core">Core + ($80)</button>
     </div>
     <div class="stat-pill wave-pill">
-      <span class="icon">🧟</span>
-      <span id="wave-display">Wave 1</span>
+      <span class="svg-slot" data-icon="wave"></span>
+      <span id="wave-display">Wave 1 / 99999</span>
       <button id="btn-next-wave" class="mini-btn">Start</button>
       <button id="btn-auto-wave" class="mini-btn muted" title="Auto Wave">Auto: OFF</button>
-      <button id="btn-mute" class="mini-btn muted" title="Toggle Sound">🔊</button>
+      <button id="btn-mute" class="mini-btn muted" title="Toggle Sound"><span class="svg-slot" data-icon="soundOn"></span></button>
+      <button id="btn-tutorial" class="mini-btn muted" title="Tutorial">?</button>
     </div>
   </header>
 
   <!-- POV Switcher (Swipe or Tap) -->
   <div id="pov-bar">
-    <button class="pov-btn" data-pov="war">⚔️ War</button>
-    <button class="pov-btn active" data-pov="defense">🛡️ Defense</button>
-    <button class="pov-btn" data-pov="resource">⚡ Resource</button>
+    <button class="pov-btn" data-pov="war"><span class="svg-slot" data-icon="war"></span> War</button>
+    <button class="pov-btn active" data-pov="defense"><span class="svg-slot" data-icon="defense"></span> Defense</button>
+    <button class="pov-btn" data-pov="resource"><span class="svg-slot" data-icon="resource"></span> Resource</button>
   </div>
-  <div id="swipe-hint">↔️ Swipe kiri/kanan untuk ganti POV</div>
+
+  <!-- Left Sidebar Build & Tool Panel -->
+  <aside id="sidebar-left">
+    <div class="sidebar-title">BUILD</div>
+    <button class="tool-btn active" data-tool="wall">
+      <span class="svg-slot" data-icon="wall"></span>
+      <span class="tool-name">Wall</span>
+      <span class="tool-cost">$15/m</span>
+    </button>
+    <button class="tool-btn" data-tool="mg">
+      <span class="svg-slot" data-icon="mg"></span>
+      <span class="tool-name">MG</span>
+      <span class="tool-cost">$50</span>
+    </button>
+    <button class="tool-btn" data-tool="cannon">
+      <span class="svg-slot" data-icon="cannon"></span>
+      <span class="tool-name">Cannon</span>
+      <span class="tool-cost">$100</span>
+    </button>
+    <button class="tool-btn" data-tool="frost">
+      <span class="svg-slot" data-icon="frost"></span>
+      <span class="tool-name">Frost</span>
+      <span class="tool-cost">$80</span>
+    </button>
+    <button class="tool-btn" data-tool="laser">
+      <span class="svg-slot" data-icon="laser"></span>
+      <span class="tool-name">Laser</span>
+      <span class="tool-cost">$130</span>
+    </button>
+    <button class="tool-btn" data-tool="hero">
+      <span class="svg-slot" data-icon="war"></span>
+      <span class="tool-name">Move Hero</span>
+      <span class="tool-cost">Click</span>
+    </button>
+    <div class="sidebar-divider"></div>
+    <button class="tool-btn" data-tool="inspect">
+      <span class="svg-slot" data-icon="inspect"></span>
+      <span class="tool-name">Upgrade</span>
+      <span class="tool-cost">Tap</span>
+    </button>
+  </aside>
+
+  <!-- Right Sidebar: Hero Weapon & Support -->
+  <aside id="sidebar-right">
+    <div class="sidebar-title">HERO GUN</div>
+    <button class="weapon-btn active" data-weapon="rifle">Rifle</button>
+    <button class="weapon-btn" data-weapon="shotgun">Shotgun</button>
+    <button class="weapon-btn" data-weapon="sniper">Sniper</button>
+    <button class="weapon-btn" data-weapon="rocket">Rocket</button>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-title">SUPPORT</div>
+    <button id="btn-buy-mine" class="weapon-btn">Mine ($90)</button>
+    <button id="btn-repair-all" class="weapon-btn">Repair ($50)</button>
+  </aside>
+
+  <!-- Bottom Event & Status Bar -->
+  <footer id="bottom-bar">
+    <span id="event-banner">Status: Pertahanan Siap</span>
+  </footer>
 
   <!-- Selected Entity Inspector -->
   <div id="inspector-panel" class="hidden">
     <div id="inspector-title">Turret Lv.1</div>
     <div id="inspector-stats">DMG: 12 | Range: 12</div>
     <div class="inspector-actions">
-      <button id="btn-upgrade" class="action-btn">⬆️ Upgrade ($60)</button>
-      <button id="btn-sell" class="action-btn danger">🗑️ Sell</button>
-      <button id="btn-close-inspector" class="action-btn muted">✕</button>
+      <button id="btn-upgrade" class="action-btn">Upgrade ($60)</button>
+      <button id="btn-sell" class="action-btn danger">Sell</button>
+      <button id="btn-close-inspector" class="action-btn muted">Close</button>
     </div>
   </div>
 
-  <!-- Bottom Build Toolbar -->
-  <footer id="hud-bottom">
-    <button class="tool-btn active" data-tool="wall">
-      <span class="tool-icon">🧱</span>
-      <span class="tool-name">Wall</span>
-      <span class="tool-cost">$15/m</span>
-    </button>
-    <button class="tool-btn" data-tool="mg">
-      <span class="tool-icon">🔫</span>
-      <span class="tool-name">MG Turret</span>
-      <span class="tool-cost">$50</span>
-    </button>
-    <button class="tool-btn" data-tool="cannon">
-      <span class="tool-icon">💥</span>
-      <span class="tool-name">Cannon</span>
-      <span class="tool-cost">$100</span>
-    </button>
-    <button class="tool-btn" data-tool="frost">
-      <span class="tool-icon">❄️</span>
-      <span class="tool-name">Frost</span>
-      <span class="tool-cost">$80</span>
-    </button>
-    <button class="tool-btn" data-tool="laser">
-      <span class="tool-icon">⚡</span>
-      <span class="tool-name">Laser</span>
-      <span class="tool-cost">$130</span>
-    </button>
-    <button class="tool-btn" data-tool="inspect">
-      <span class="tool-icon">🔧</span>
-      <span class="tool-name">Upgrade</span>
-      <span class="tool-cost">Tap</span>
-    </button>
-  </footer>
+  <!-- Main Lobby Screen -->
+  <div id="lobby-modal">
+    <div class="modal-card" style="max-width:380px">
+      <div class="sidebar-title" style="margin-bottom:6px">SEMI-3D STRATEGY</div>
+      <h1 style="font-size:24px;margin-bottom:6px">WALL DEFENSE</h1>
+      <p style="font-size:13px;color:#94a3b8;margin-bottom:16px">Lindungi Resource Core dengan tembok bebas, turret otomatis, dan Hero bersenjata.</p>
+      <div style="display:flex;gap:6px;justify-content:center;margin-bottom:16px">
+        <button class="weapon-btn active" data-diff="normal">Normal</button>
+        <button class="weapon-btn" data-diff="hard">Hard</button>
+        <button class="weapon-btn" data-diff="nightmare">Nightmare</button>
+      </div>
+      <button id="btn-play-lobby" class="action-btn" style="width:100%;padding:10px;font-size:14px;margin-bottom:8px">Play Now</button>
+      <button id="btn-lobby-tutorial" class="action-btn muted" style="width:100%">Panduan Bermain</button>
+    </div>
+  </div>
+
+  <!-- Tutorial Modal -->
+  <div id="tutorial-modal" class="hidden">
+    <div class="modal-card" style="max-width:360px;text-align:left">
+      <h2 style="margin-bottom:10px;text-align:center">Panduan Bermain</h2>
+      <ul style="font-size:13px;line-height:1.6;color:#cbd5e1;padding-left:18px;margin-bottom:16px">
+        <li><b>Wall (Sidebar Kiri):</b> Drag bebas di map 2D untuk membangun tembok pertahanan tanpa kotak-kotak.</li>
+        <li><b>Automatic Turret:</b> Pilih MG, Cannon, Frost, atau Laser lalu tap di balik tembok untuk memasang.</li>
+        <li><b>Upgrade & Range:</b> Pilih tool Upgrade lalu tap turret atau tembok untuk melihat jangkauan & memperkuatnya.</li>
+        <li><b>Resource Core:</b> Tekan <b>Core +</b> di atas untuk menambah HP & income gold pasif per detik.</li>
+        <li><b>3 POV Kamera:</b> Swipe kiri/kanan atau tap tombol War / Defense / Resource.</li>
+      </ul>
+      <button id="btn-close-tutorial" class="action-btn" style="width:100%">Mulai Bertahan</button>
+    </div>
+  </div>
 
   <!-- Game Over Modal -->
   <div id="gameover-modal" class="hidden">
     <div class="modal-card">
-      <h2>💀 Resource Core Hancur!</h2>
+      <h2>Resource Core Hancur</h2>
       <p id="gameover-stats">Bertahan sampai Wave 1</p>
-      <button id="btn-restart" class="action-btn">🔄 Main Lagi</button>
+      <button id="btn-restart" class="action-btn">Main Lagi</button>
+      <button id="btn-back-lobby" class="action-btn muted" style="margin-left:6px">Lobby</button>
     </div>
   </div>
 

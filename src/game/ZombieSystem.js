@@ -19,15 +19,18 @@ export class ZombieSystem {
     this.spawnTimer = 0;
   }
 
-  startWave(waveNum) {
-    const count = 8 + waveNum * 5;
+  startWave(waveNum, difficulty = 'normal') {
+    const w = Math.min(99999, Math.max(1, waveNum));
+    const diffMult = difficulty === 'nightmare' ? 1.75 : difficulty === 'hard' ? 1.35 : 1.0;
+    this.currentWaveScale = (1 + (w - 1) * 0.18) * diffMult;
+    const count = Math.min(85, 8 + w * 4);
     for (let i = 0; i < count; i++) {
       let type = 'normal';
-      if (waveNum >= 2 && i % 4 === 0) type = 'runner';
-      if (waveNum >= 3 && i % 7 === 0) type = 'brute';
+      if (w >= 2 && i % 4 === 0) type = 'runner';
+      if (w >= 3 && i % 7 === 0) type = 'brute';
       this.spawnQueue.push(type);
     }
-    if (waveNum % 5 === 0) {
+    if (w % 5 === 0) {
       this.spawnQueue.push('boss');
     }
     this.spawnTimer = 0.2;
@@ -82,12 +85,31 @@ export class ZombieSystem {
 
     group.scale.setScalar(cfg.scale);
     group.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+
+    // 3D Health Bar (visible when damaged)
+    const hpBg = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.9, 0.12),
+      new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
+    );
+    hpBg.position.y = 2.05;
+    hpBg.visible = false;
+
+    const hpFill = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.86, 0.08),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
+    );
+    hpFill.position.z = 0.01;
+    hpBg.add(hpFill);
+    group.add(hpBg);
+
     this.scene.add(group);
 
+    const scaleHp = this.currentWaveScale || 1;
+    const maxHp = Math.round(cfg.hp * scaleHp);
     this.zombies.push({
       type: typeKey,
-      hp: cfg.hp,
-      maxHp: cfg.hp,
+      hp: maxHp,
+      maxHp,
       speed: cfg.speed,
       dmg: cfg.dmg,
       reward: cfg.reward,
@@ -97,7 +119,9 @@ export class ZombieSystem {
       group,
       bodyMat,
       armL,
-      armR
+      armR,
+      hpBg,
+      hpFill
     });
   }
 
@@ -108,6 +132,10 @@ export class ZombieSystem {
       this.zombies = this.zombies.filter((item) => item !== z);
       return z.reward;
     }
+    z.hpBg.visible = true;
+    const ratio = Math.max(0.01, z.hp / z.maxHp);
+    z.hpFill.scale.x = ratio;
+    z.hpFill.position.x = -(1 - ratio) * 0.43;
     return 0;
   }
 

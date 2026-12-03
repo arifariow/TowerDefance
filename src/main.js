@@ -5,7 +5,10 @@ import { WallSystem, WALL_COST_PER_UNIT } from './game/WallSystem.js';
 import { ZombieSystem } from './game/ZombieSystem.js';
 import { TurretSystem, TURRET_CONFIGS } from './game/TurretSystem.js';
 import { EffectsSystem } from './game/EffectsSystem.js';
+import { HeroSystem } from './game/HeroSystem.js';
+import { EventSystem } from './game/EventSystem.js';
 import { sfx } from './game/SoundFX.js';
+import { ICONS } from './game/Icons.js';
 
 const container = document.getElementById('game-container');
 const scene = new THREE.Scene();
@@ -41,11 +44,14 @@ const wallSystem = new WallSystem(scene);
 const zombieSystem = new ZombieSystem(scene, wallSystem);
 const effectsSystem = new EffectsSystem(scene);
 const turretSystem = new TurretSystem(scene, zombieSystem, effectsSystem);
+const heroSystem = new HeroSystem(scene, zombieSystem, effectsSystem);
+const eventSystem = new EventSystem();
 
 // Game State
 const state = {
   gold: 250,
   incomePerSec: 5,
+  coreLevel: 1,
   coreHp: 500,
   maxCoreHp: 500,
   wave: 1,
@@ -65,6 +71,12 @@ const waveEl = document.getElementById('wave-display');
 const btnNextWave = document.getElementById('btn-next-wave');
 const btnAutoWave = document.getElementById('btn-auto-wave');
 const btnMute = document.getElementById('btn-mute');
+const btnUpgCore = document.getElementById('btn-upg-core');
+const btnTutorial = document.getElementById('btn-tutorial');
+const tutorialModal = document.getElementById('tutorial-modal');
+const btnCloseTutorial = document.getElementById('btn-close-tutorial');
+const lobbyModal = document.getElementById('lobby-modal');
+const eventBanner = document.getElementById('event-banner');
 
 // Range indicator ring for inspected turret
 const rangeRing = new THREE.Mesh(
@@ -90,7 +102,9 @@ function updateHUD() {
   const pct = Math.max(0, (state.coreHp / state.maxCoreHp) * 100);
   coreHpBar.style.width = `${pct}%`;
   coreHpText.textContent = `${Math.max(0, Math.ceil(state.coreHp))}/${state.maxCoreHp}`;
-  waveEl.textContent = `Wave ${state.wave}`;
+  const coreCost = Math.round(80 * Math.pow(1.45, state.coreLevel - 1));
+  btnUpgCore.textContent = `Core + ($${coreCost})`;
+  waveEl.textContent = `Wave ${state.wave} / 99999`;
   btnNextWave.disabled = state.waveActive || state.isGameOver;
   btnNextWave.textContent = state.waveActive ? 'Fighting...' : 'Start';
 }
@@ -120,7 +134,7 @@ document.querySelectorAll('.tool-btn').forEach((btn) => {
 btnNextWave.addEventListener('click', () => {
   if (state.waveActive || state.isGameOver) return;
   state.waveActive = true;
-  zombieSystem.startWave(state.wave);
+  zombieSystem.startWave(state.wave, difficulty);
   updateHUD();
 });
 
@@ -132,7 +146,82 @@ btnAutoWave.addEventListener('click', () => {
 
 btnMute.addEventListener('click', () => {
   sfx.muted = !sfx.muted;
-  btnMute.textContent = sfx.muted ? '🔇' : '🔊';
+  btnMute.innerHTML = sfx.muted ? ICONS.soundOff : ICONS.soundOn;
+});
+
+btnUpgCore.addEventListener('click', () => {
+  const cost = Math.round(80 * Math.pow(1.45, state.coreLevel - 1));
+  if (state.gold < cost || state.isGameOver) return;
+  state.gold -= cost;
+  state.coreLevel += 1;
+  state.incomePerSec += 4;
+  state.maxCoreHp += 150;
+  state.coreHp = Math.min(state.maxCoreHp, state.coreHp + 150);
+  sfx.build();
+  updateHUD();
+});
+
+btnTutorial.addEventListener('click', () => tutorialModal.classList.remove('hidden'));
+btnCloseTutorial.addEventListener('click', () => tutorialModal.classList.add('hidden'));
+
+let difficulty = 'normal';
+document.querySelectorAll('.weapon-btn[data-diff]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.weapon-btn[data-diff]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    difficulty = btn.dataset.diff;
+  });
+});
+
+document.getElementById('btn-play-lobby').addEventListener('click', () => {
+  lobbyModal.classList.add('hidden');
+  state.gold = difficulty === 'nightmare' ? 180 : difficulty === 'hard' ? 210 : 250;
+  updateHUD();
+});
+
+document.getElementById('btn-lobby-tutorial').addEventListener('click', () => {
+  tutorialModal.classList.remove('hidden');
+});
+
+document.getElementById('btn-back-lobby').addEventListener('click', () => {
+  gameoverModal.classList.add('hidden');
+  lobbyModal.classList.remove('hidden');
+});
+
+document.querySelectorAll('.weapon-btn[data-weapon]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.weapon-btn[data-weapon]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    heroSystem.setWeapon(btn.dataset.weapon);
+    eventBanner.textContent = `Hero Weapon: ${btn.textContent}`;
+  });
+});
+
+document.getElementById('btn-buy-mine').addEventListener('click', () => {
+  if (state.gold < 90 || state.isGameOver) return;
+  state.gold -= 90;
+  state.incomePerSec += 3;
+  sfx.build();
+  eventBanner.textContent = 'Gold Mine dibangun (+3 Gold/s)!';
+  updateHUD();
+});
+
+document.getElementById('btn-repair-all').addEventListener('click', () => {
+  if (state.gold < 50 || state.isGameOver) return;
+  state.gold -= 50;
+  for (const seg of wallSystem.segments) {
+    seg.hp = seg.maxHp;
+    seg.wallMesh.material.color.setHex(0x64748b);
+  }
+  sfx.build();
+  eventBanner.textContent = 'Semua tembok diperbaiki!';
+  updateHUD();
+});
+
+// Inject custom SVG icons
+document.querySelectorAll('.svg-slot').forEach((el) => {
+  const key = el.dataset.icon;
+  if (ICONS[key]) el.innerHTML = ICONS[key];
 });
 
 function openInspector(entity) {
@@ -143,7 +232,7 @@ function openInspector(entity) {
     const upgCost = Math.round(25 * entity.level);
     inspectorTitle.textContent = `Wall Lv.${entity.level}`;
     inspectorStats.textContent = `HP: ${Math.ceil(entity.hp)}/${entity.maxHp}`;
-    btnUpgrade.textContent = `⬆️ Repair/Upg ($${upgCost})`;
+    btnUpgrade.textContent = `Repair/Upg ($${upgCost})`;
     btnUpgrade.onclick = () => {
       if (state.gold < upgCost) return;
       state.gold -= upgCost;
@@ -162,7 +251,7 @@ function openInspector(entity) {
     const upgCost = turretSystem.getUpgradeCost(entity);
     inspectorTitle.textContent = `${entity.name} Lv.${entity.level}`;
     inspectorStats.textContent = `DMG: ${entity.dmg} | Range: ${entity.range.toFixed(1)}`;
-    btnUpgrade.textContent = `⬆️ Upgrade ($${upgCost})`;
+    btnUpgrade.textContent = `Upgrade ($${upgCost})`;
     btnUpgrade.onclick = () => {
       if (state.gold < upgCost) return;
       state.gold -= upgCost;
@@ -213,6 +302,8 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 
   if (state.activeTool === 'wall') {
     drawStart = pt;
+  } else if (state.activeTool === 'hero') {
+    heroSystem.moveTo(pt);
   } else if (state.activeTool === 'inspect') {
     // Find nearest turret or wall
     let found = null;
@@ -293,8 +384,13 @@ document.getElementById('btn-restart').addEventListener('click', () => {
   zombieSystem.clearAll();
   turretSystem.clearAll();
   effectsSystem.clearAll();
+  eventSystem.activeEvent = null;
+  heroSystem.moveTo(new THREE.Vector3(0, 0, 4.5));
   state.gold = 250;
+  state.incomePerSec = 5;
+  state.coreLevel = 1;
   state.coreHp = 500;
+  state.maxCoreHp = 500;
   state.wave = 1;
   state.waveActive = false;
   state.isGameOver = false;
@@ -349,6 +445,43 @@ function animate(now) {
       updateHUD();
     });
 
+    heroSystem.update(dt, (reward) => {
+      state.gold += reward;
+      updateHUD();
+    });
+
+    eventSystem.update(dt, state.waveActive, {
+      onGold: (amt) => { state.gold += amt; updateHUD(); },
+      onFrostStorm: () => {
+        for (const z of zombieSystem.zombies) zombieSystem.applySlow(z, 6.0);
+      },
+      onHealCore: (amt) => {
+        state.coreHp = Math.min(state.maxCoreHp, state.coreHp + amt);
+        updateHUD();
+      },
+      onReinforceWalls: () => {
+        for (const seg of wallSystem.segments) {
+          seg.hp = Math.min(seg.maxHp, seg.hp + seg.maxHp * 0.4);
+          seg.wallMesh.material.color.setHex(0x64748b);
+        }
+      },
+      onLaserSurge: () => {
+        for (const z of [...zombieSystem.zombies]) {
+          if (z.group.position.length() < 16) {
+            effectsSystem.spawnBurst(z.group.position, 0xe879f9, 8, 5);
+            const r = zombieSystem.damageZombie(z, 60);
+            if (r > 0) state.gold += r;
+          }
+        }
+        updateHUD();
+      },
+      onEventStart: (ev) => {
+        const iconHtml = ICONS[ev.icon] || '';
+        eventBanner.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px">${iconHtml} <b>${ev.title}:</b> ${ev.desc}</span>`;
+      },
+      onEventEnd: () => { eventBanner.textContent = 'Status: Pertahanan Siap'; }
+    });
+
     if (state.waveActive && zombieSystem.isWaveCleared()) {
       state.waveActive = false;
       state.wave += 1;
@@ -356,7 +489,7 @@ function animate(now) {
       state.gold += 40;
       if (state.autoWave) {
         state.waveActive = true;
-        zombieSystem.startWave(state.wave);
+        zombieSystem.startWave(state.wave, difficulty);
       }
       updateHUD();
     }
