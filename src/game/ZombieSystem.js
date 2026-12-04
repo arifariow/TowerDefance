@@ -314,13 +314,24 @@ export class ZombieSystem {
         }
       }
 
-      // Bangunan economy: target jika sangat dekat (tanpa wall penghalang)
+      // Bangunan economy = BARRIER: zombie menyerang bangunan yang menghalangi
+      // jalannya menuju inti sebelum melanjutkan ke core/hero.
       let nearbyBuilding = null;
       if (!blockingWall && this.economySystem) {
-        let bestBD = 2.4;
+        let bestBD = 3.4;
+        let bestScore = Infinity;
         for (const b of this.economySystem.buildings) {
-          const d = pos.distanceTo(b.group.position);
-          if (d < bestBD) {
+          const bPos = b.group.position;
+          const d = pos.distanceTo(bPos);
+          if (d > bestBD) continue;
+          // Seberapa "menghalangi": jarak zombie ke bangunan + proyeksi bangunan ke jalur core.
+          // Bangunan yang lebih dekat ke garis core lebih diprioritaskan.
+          const toCore = corePos.clone().sub(pos).normalize();
+          const toB = bPos.clone().sub(pos);
+          const along = Math.max(0, toB.dot(toCore)); // seberapa jauh di depan zombie
+          const score = d - along * 0.6; // lebih dekat & lebih di depan = skor lebih kecil
+          if (score < bestScore) {
+            bestScore = score;
             bestBD = d;
             nearbyBuilding = b;
           }
@@ -343,17 +354,35 @@ export class ZombieSystem {
           z.attackCooldown = 0.9;
         }
       } else if (nearbyBuilding) {
-        z.bobPhase += dt * 8;
-        z.armL.rotation.x = Math.sin(z.bobPhase) * 0.6;
-        z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.6;
-        if (z.attackCooldown <= 0) {
-          const atk = (z.dmg * this.currentDmgMult);
-          const destroyed = this.economySystem.damageBuilding(nearbyBuilding, atk);
-          if (destroyed) {
-            if (this.effectsSystem) this.effectsSystem.spawnBurst(nearbyBuilding.group.position, 0x94a3b8, 12, 5);
-            if (this.onBuildingDestroyed) this.onBuildingDestroyed(nearbyBuilding);
+        const bPos = nearbyBuilding.group.position;
+        const dBuilding = pos.distanceTo(bPos);
+        if (dBuilding < 2.0) {
+          // Serang bangunan (barrier)
+          z.bobPhase += dt * 8;
+          z.armL.rotation.x = Math.sin(z.bobPhase) * 0.6;
+          z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.6;
+          z.group.rotation.y = Math.atan2(bPos.x - pos.x, bPos.z - pos.z);
+          if (z.attackCooldown <= 0) {
+            const atk = (z.dmg * this.currentDmgMult);
+            const destroyed = this.economySystem.damageBuilding(nearbyBuilding, atk);
+            if (destroyed) {
+              if (this.effectsSystem) this.effectsSystem.spawnBurst(bPos, 0x94a3b8, 12, 5);
+              if (this.onBuildingDestroyed) this.onBuildingDestroyed(nearbyBuilding);
+            }
+            z.attackCooldown = 0.9;
           }
-          z.attackCooldown = 0.9;
+        } else {
+          // Bergerak menuju bangunan (barrier)
+          const dir = bPos.clone().sub(pos);
+          let moveSpeed = (z.slowTimer > 0 ? z.speed * 0.45 : z.speed) * speedMult;
+          if (z._auraSpeed) moveSpeed *= z._auraSpeed;
+          dir.normalize();
+          pos.addScaledVector(dir, moveSpeed * dt);
+          z.group.rotation.y = Math.atan2(dir.x, dir.z);
+          z.bobPhase += dt * moveSpeed * 3.4;
+          z.group.position.y = Math.abs(Math.sin(z.bobPhase)) * (z.low ? 0.06 : 0.14);
+          z.armL.rotation.x = Math.sin(z.bobPhase) * 0.35;
+          z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.35;
         }
       } else if (targetDist < (attackTarget === 'hero' ? 1.6 : 2.6)) {
         z.bobPhase += dt * 8;

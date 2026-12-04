@@ -315,6 +315,13 @@ M5 — Meta & Longevity (achievement, prestige, n, mods): ID 901-999+
 - [x] Audio rombak: master limiter, lowpass hangat, envelope halus, volume lebih rendah, ambient + musik procedural lembut
 - [x] Lobby ramai & hidup: badge versi, marquee monster, section kesulitan/lokasi, rekor terbaik, CTA gradasi
 - [x] Game-over ramai: skull, statistik (wave/kills/gold/terbaik), nisan animasi, pesan dramatis
+- [x] Ghost preview peletakan (opacity 50%): disc+ring mengikuti kursor, hijau jika aman / merah jika nabrak; tersembunyi saat ganti tool/pause/place
+- [x] Responsive/flexible layout: diuji tanpa tumpukan di 390x844 (HP), 768x1024 (tablet), 1280x800 (desktop); minimap & HUD tidak bentrok
+- [x] Zombie kini memperlakukan bangunan sebagai BARRIER: menyerang bangunan yang menghalangi jalur ke inti (bukan cuma bila sangat dekat), bergerak ke-nya dan menghancurkannya sebelum lanjut ke core/hero
+- [x] Mini-map menandai bangunan dengan diamond hijau yang meredup saat HP turun
+- [x] Icon income (SVG emas) di tombol bangunan + harga terpisah
+- [x] Tooltip statistik saat hover item sidebar (DMG/range/income/HP) — mengikuti kursor, mencegah overflow layar
+- [x] Presisi klik inspect: sekarang memilih entitas terdekat (turret/bangunan/tembok) bukan first-found
 - [ ] I-128 tutorial in-world
 - [ ] N-180/181 mode gameplay tambahan (survive/campaign)
 - [ ] D-066 flyer/anti-air

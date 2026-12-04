@@ -152,8 +152,33 @@ const heroHpWrap = document.getElementById('hero-hp-wrap');
 const heroHpBar = document.getElementById('hero-hp-bar');
 const heroHpText = document.getElementById('hero-hp-text');
 const minimapCanvas = document.getElementById('minimap');
+const tooltipEl = document.getElementById('tooltip');
 const priorityRow = document.getElementById('priority-row');
 const priorityBtns = document.querySelectorAll('.priority-btn');
+
+// ===== Tooltip statistik (hover item sidebar) =====
+function bindTooltips() {
+  document.querySelectorAll('[data-tooltip]').forEach((el) => {
+    el.addEventListener('pointerenter', (e) => {
+      tooltipEl.textContent = el.dataset.tooltip;
+      tooltipEl.classList.remove('hidden');
+      moveTooltip(e.clientX, e.clientY);
+    });
+    el.addEventListener('pointermove', (e) => moveTooltip(e.clientX, e.clientY));
+    el.addEventListener('pointerleave', () => tooltipEl.classList.add('hidden'));
+  });
+}
+function moveTooltip(x, y) {
+  const pad = 14;
+  const rect = tooltipEl.getBoundingClientRect();
+  let tx = x + pad;
+  let ty = y + pad;
+  if (tx + rect.width > window.innerWidth) tx = x - rect.width - pad;
+  if (ty + rect.height > window.innerHeight) ty = y - rect.height - pad;
+  tooltipEl.style.left = `${tx}px`;
+  tooltipEl.style.top = `${ty}px`;
+}
+bindTooltips();
 
 // Range indicator ring for inspected turret
 const rangeRing = new THREE.Mesh(
@@ -355,6 +380,7 @@ document.querySelectorAll('.tool-btn').forEach((btn) => {
     state.activeTool = btn.dataset.tool;
     document.querySelectorAll('.tool-btn').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
+    hidePlacementGhost();
     if (state.activeTool !== 'inspect') closeInspector();
   });
 });
@@ -382,6 +408,7 @@ btnPause.addEventListener('click', () => {
   state.paused = !state.paused;
   btnPause.style.background = state.paused ? '#f59e0b' : '';
   if (state.paused) {
+    hidePlacementGhost();
     const st = loadStats();
     pauseStats.textContent = `Wave ${state.wave} · Kills ${state.kills} · Best ${st.bestWave}`;
     pauseModal.classList.remove('hidden');
@@ -645,9 +672,9 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   } else if (state.activeTool === 'hero') {
     heroSystem.moveTo(pt);
   } else if (state.activeTool === 'inspect') {
-    // Find nearest turret, wall, or building
+    // Temukan entitas terdekat (turret / bangunan / tembok) — presisi
     let found = null;
-    let bestDist = 2.0;
+    let bestDist = 2.4;
     for (const t of turretSystem.turrets) {
       const d = t.group.position.distanceTo(pt);
       if (d < bestDist) {
@@ -655,22 +682,18 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
         found = t;
       }
     }
-    if (!found) {
-      for (const b of economySystem.buildings) {
-        const d = b.group.position.distanceTo(pt);
-        if (d < 2.6) {
-          found = b;
-          break;
-        }
+    for (const b of economySystem.buildings) {
+      const d = b.group.position.distanceTo(pt);
+      if (d < bestDist) {
+        bestDist = d;
+        found = b;
       }
     }
-    if (!found) {
-      for (const w of wallSystem.segments) {
-        const res = wallSystem.closestPointOnSegment(pt, w.start, w.end);
-        if (res.dist < 1.5) {
-          found = w;
-          break;
-        }
+    for (const w of wallSystem.segments) {
+      const res = wallSystem.closestPointOnSegment(pt, w.start, w.end);
+      if (res.dist < bestDist && res.dist < 1.5) {
+        bestDist = res.dist;
+        found = w;
       }
     }
     if (found) openInspector(found);
@@ -881,10 +904,19 @@ function drawMiniMap() {
     ctx.fillRect(px(t.group.position.x) - 1.5, py(t.group.position.z) - 1.5, 3, 3);
   }
 
-  // Buildings
-  ctx.fillStyle = '#4ade80';
+  // Buildings — penandaan jelas (diamond) + warna meredup jika HP rendah
   for (const b of economySystem.buildings) {
-    ctx.fillRect(px(b.group.position.x) - 2, py(b.group.position.z) - 2, 4, 4);
+    const bx = px(b.group.position.x);
+    const by = py(b.group.position.z);
+    const hpRatio = Math.max(0.2, b.hp / b.maxHp);
+    ctx.fillStyle = `rgba(74, 222, 128, ${0.5 + hpRatio * 0.5})`;
+    ctx.beginPath();
+    ctx.moveTo(bx, by - 4);
+    ctx.lineTo(bx + 3.5, by);
+    ctx.lineTo(bx, by + 4);
+    ctx.lineTo(bx - 3.5, by);
+    ctx.closePath();
+    ctx.fill();
   }
 
   // Walls (as lines)

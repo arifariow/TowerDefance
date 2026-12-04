@@ -48,43 +48,43 @@
   <!-- Left Sidebar: Defense & Weapons -->
   <aside id="sidebar-left">
     <div class="sidebar-title">PERTAHANAN</div>
-    <button class="tool-btn active" data-tool="wall">
+    <button class="tool-btn active" data-tool="wall" data-tooltip="Tembok: barrier utama. $15/m. HP 120+35/m.">
       <span class="svg-slot" data-icon="wall"></span>
       <span class="tool-name">Tembok</span>
       <span class="tool-cost">$15/m</span>
     </button>
-    <button class="tool-btn" data-tool="mg">
+    <button class="tool-btn" data-tool="mg" data-tooltip="MG: tembakan cepat. DMG 11, jangkauan 13.">
       <span class="svg-slot" data-icon="mg"></span>
       <span class="tool-name">MG</span>
       <span class="tool-cost">$50</span>
     </button>
-    <button class="tool-btn" data-tool="cannon">
+    <button class="tool-btn" data-tool="cannon" data-tooltip="Meriam: ledakan area (AoE). DMG 42, jangkauan 16.">
       <span class="svg-slot" data-icon="cannon"></span>
       <span class="tool-name">Meriam</span>
       <span class="tool-cost">$100</span>
     </button>
-    <button class="tool-btn" data-tool="frost">
+    <button class="tool-btn" data-tool="frost" data-tooltip="Es: memperlambat zombie. DMG 8, jangkauan 12.">
       <span class="svg-slot" data-icon="frost"></span>
       <span class="tool-name">Es</span>
       <span class="tool-cost">$80</span>
     </button>
-    <button class="tool-btn" data-tool="laser">
+    <button class="tool-btn" data-tool="laser" data-tooltip="Laser: sinar berenergi. DMG 26, jangkauan 15. Lv3 = chain.">
       <span class="svg-slot" data-icon="laser"></span>
       <span class="tool-name">Laser</span>
       <span class="tool-cost">$130</span>
     </button>
-    <button class="tool-btn" data-tool="flame">
+    <button class="tool-btn" data-tool="flame" data-tooltip="Api: AoE cepat jarak dekat. DMG 9, jangkauan 8.">
       <span class="svg-slot" data-icon="flame"></span>
       <span class="tool-name">Api</span>
       <span class="tool-cost">$115</span>
     </button>
-    <button class="tool-btn" data-tool="sniper">
+    <button class="tool-btn" data-tool="sniper" data-tooltip="Sniper: damage tinggi jarak jauh. DMG 85, jangkauan 24.">
       <span class="svg-slot" data-icon="sniper"></span>
       <span class="tool-name">Sniper</span>
       <span class="tool-cost">$140</span>
     </button>
     <div class="sidebar-divider"></div>
-    <button class="tool-btn" data-tool="inspect">
+    <button class="tool-btn" data-tool="inspect" data-tooltip="Pilih lalu ketuk bangunan/menara untuk upgrade/jual.">
       <span class="svg-slot" data-icon="inspect"></span>
       <span class="tool-name">Upgrade</span>
       <span class="tool-cost">Ketuk</span>
@@ -94,29 +94,33 @@
   <!-- Right Sidebar: Economy & Civilian Buildings -->
   <aside id="sidebar-right">
     <div class="sidebar-title">EKONOMI</div>
-    <button class="tool-btn" data-tool="farm">
+    <button class="tool-btn" data-tool="farm" data-tooltip="Ladang: +2 emas/detik. Barrier lemah (120 HP).">
       <span class="svg-slot" data-icon="farm"></span>
       <span class="tool-name">Ladang</span>
-      <span class="tool-cost">$60 (+2/s)</span>
+      <span class="tool-income"><span class="svg-slot inc-icon" data-icon="gold"></span>+2/s</span>
+      <span class="tool-cost">$60</span>
     </button>
-    <button class="tool-btn" data-tool="house">
+    <button class="tool-btn" data-tool="house" data-tooltip="Rumah: +4 emas/detik. Barrier kecil (120 HP).">
       <span class="svg-slot" data-icon="house"></span>
       <span class="tool-name">Rumah</span>
-      <span class="tool-cost">$100 (+4/s)</span>
+      <span class="tool-income"><span class="svg-slot inc-icon" data-icon="gold"></span>+4/s</span>
+      <span class="tool-cost">$100</span>
     </button>
-    <button class="tool-btn" data-tool="shop">
+    <button class="tool-btn" data-tool="shop" data-tooltip="Toko: +7 emas/detik. Barrier sedang (120 HP).">
       <span class="svg-slot" data-icon="shop"></span>
       <span class="tool-name">Toko</span>
-      <span class="tool-cost">$160 (+7/s)</span>
+      <span class="tool-income"><span class="svg-slot inc-icon" data-icon="gold"></span>+7/s</span>
+      <span class="tool-cost">$160</span>
     </button>
-    <button class="tool-btn" data-tool="bank">
+    <button class="tool-btn" data-tool="bank" data-tooltip="Bank: +12 emas/detik. Barrier besar (120 HP).">
       <span class="svg-slot" data-icon="bank"></span>
       <span class="tool-name">Bank</span>
-      <span class="tool-cost">$240 (+12/s)</span>
+      <span class="tool-income"><span class="svg-slot inc-icon" data-icon="gold"></span>+12/s</span>
+      <span class="tool-cost">$240</span>
     </button>
     <div class="sidebar-divider"></div>
-    <button id="btn-repair-all" class="weapon-btn">
-      <span class="svg-slot" data-icon="repair"></span> Perbaiki ($50)
+    <button id="btn-repair-all" class="weapon-btn" data-tooltip="Perbaiki semua tembok & bangunan ($50).">
+      <span class="svg-slot" data-icon="repair"></span> Perbaiki
     </button>
   </aside>
 
@@ -214,6 +218,9 @@
 
   <!-- Mini-map -->
   <canvas id="minimap" width="160" height="160"></canvas>
+
+  <!-- Tooltip (hover statistik item) -->
+  <div id="tooltip" class="hidden"></div>
 
   <!-- Low-HP vignette (via body class) -->
   <!-- Pause Overlay -->
