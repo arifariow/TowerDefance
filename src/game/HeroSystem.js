@@ -162,6 +162,15 @@ export class HeroSystem {
     this.ultAura.visible = false;
     this.group.add(this.ultAura);
 
+    // Contact shadow (bayangan kontak) agar hero "menempel" ke tanah
+    this.contactShadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.4, 18),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })
+    );
+    this.contactShadow.rotation.x = -Math.PI / 2;
+    this.contactShadow.position.y = 0.02;
+    this.group.add(this.contactShadow);
+
     this.scene.add(this.group);
 
     // Move target marker

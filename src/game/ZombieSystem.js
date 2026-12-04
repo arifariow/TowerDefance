@@ -205,6 +205,16 @@ export class ZombieSystem {
     group.scale.setScalar(cfg.scale);
     group.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
 
+    // Contact shadow (bayangan kontak)
+    const contactShadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.45 * cfg.scale, 16),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false })
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = 0.02;
+    group.add(contactShadow);
+    if (cfg.fly) contactShadow.visible = false;
+
     // 3D Health Bar (visible when damaged)
     const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.12), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }));
     hpBg.position.y = (cfg.low ? 1.3 : 2.05);
@@ -272,6 +282,7 @@ export class ZombieSystem {
       armR,
       hpBg,
       hpFill,
+      _contactShadow: contactShadow,
       affix,
       affixRing: null,
       _mutated: false,
