@@ -358,6 +358,7 @@ M5 — Meta & Longevity (achievement, prestige, n, mods): ID 901-999+
 - [x] Spawn zombie berkelompok ramai: burst 3-6 zombie sekaligus, bukan satu-satu.
 - [x] N-190 hero class Tank: HP 220, speed lebih lambat, knockback di hit (pilih di lobby).
 - [x] Polish visual: ghost peletakan bentuk asli (bukan lingkaran), icon bangunan 3D-ish, hit-flash zombie, death burst gore, muzzle flash, spawn-in scale-up, partikel kerusakan bangunan.
+- [x] Bangunan energi baru: Panel Surya (solar, +3/s, +50% siang/-75% malam), Generator (+7/s), Battery (+10/s, penyangga malam). Mesh realistis + icon SVG baru + hotkey 5/6/7.
 - [ ] N-181 campaign multi-misi (story) — struktur lobby sudah siap
 
 ## M6 — Persiapan Konten (item baris, tidak dihitung sebagai progres game)
