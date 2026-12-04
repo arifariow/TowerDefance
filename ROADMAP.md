@@ -352,6 +352,12 @@ M5 — Meta & Longevity (achievement, prestige, n, mods): ID 901-999+
 - [x] N-217 biome bonus per map (forest income+10%, desert fire+25%, snow slow+20%) + indikator HUD.
 - [x] N-204 bank: simpanan + deposit/withdraw + bunga 5%/30s (risiko penjarahan belum, hanya di event besar).
 - [x] N-219 object pooling: projectile/particles/rings/trail (anti-GC) + dispose di clearAll.
+- [x] Anti-bosan: kartu pilihan antar-wave (pilih 1 dari 3 boost tiap 3 wave) — user memegang keputusan.
+- [x] Wave preview: tooltip tombol Start menampilkan komposisi wave berikutnya (N-121).
+- [x] N-206 meta-progresi: koin ungu persisten (grant saat game over) + shop upgrade permanen di lobby (start gold/dmg/HP/armor).
+- [x] Spawn zombie berkelompok ramai: burst 3-6 zombie sekaligus, bukan satu-satu.
+- [x] N-190 hero class Tank: HP 220, speed lebih lambat, knockback di hit (pilih di lobby).
+- [x] Polish visual: ghost peletakan bentuk asli (bukan lingkaran), icon bangunan 3D-ish, hit-flash zombie, death burst gore, muzzle flash, spawn-in scale-up, partikel kerusakan bangunan.
 - [ ] N-181 campaign multi-misi (story) — struktur lobby sudah siap
 
 ## M6 — Persiapan Konten (item baris, tidak dihitung sebagai progres game)
