@@ -36,6 +36,39 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x14181f);
 scene.fog = new THREE.Fog(0x14181f, 45, 85);
 
+// Sky dome gradasi (real 3D: langit dengan horizon)
+const skyGeo = new THREE.SphereGeometry(120, 24, 16);
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: {
+    topColor: { value: new THREE.Color(0x6f9ed8) },
+    bottomColor: { value: new THREE.Color(0xb8cfe0) },
+    offset: { value: 60 },
+    exponent: { value: 0.6 }
+  },
+  vertexShader: `
+    varying vec3 vWorldPosition;
+    void main() {
+      vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+      vWorldPosition = worldPosition.xyz;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: `
+    uniform vec3 topColor;
+    uniform vec3 bottomColor;
+    uniform float offset;
+    uniform float exponent;
+    varying vec3 vWorldPosition;
+    void main() {
+      float h = normalize(vWorldPosition + vec3(0.0, offset, 0.0)).y;
+      gl_FragColor = vec4(mix(bottomColor, topColor, max(pow(max(h, 0.0), exponent), 0.0)), 1.0);
+    }`
+});
+const skyDome = new THREE.Mesh(skyGeo, skyMat);
+skyDome.frustumCulled = false;
+scene.add(skyDome);
+
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 150);
 const camCtrl = new CameraController(camera);
 
@@ -858,6 +891,9 @@ function applyDayNight() {
   const sky = DAY_SKY.clone().lerp(NIGHT_SKY, night);
   scene.background = sky;
   scene.fog.color.copy(DAY_FOG.clone().lerp(NIGHT_FOG, night));
+  // Update warna sky dome
+  skyMat.uniforms.topColor.value.copy(DAY_SKY.clone().lerp(NIGHT_SKY, night).multiplyScalar(1.2));
+  skyMat.uniforms.bottomColor.value.copy(DAY_FOG.clone().lerp(NIGHT_FOG, night));
   // FOG JANGAN menutupi map: atur near/far berdasarkan jarak kamera ke target,
   // sehingga zoom out tetap melihat map (fog jauh), zoom in tidak kabur dekat.
   const camDist = camera.position.distanceTo(camCtrl.targetLookAt.clone().add(camCtrl.panOffset));
