@@ -35,6 +35,14 @@ export class HeroSystem {
     this.xp = 0;
     this.xpNext = 50;
     this.level = 1;
+    // Ultimate (Rage): meter terisi dari kill, aktifkan untuk serangan AoE + damage besar
+    this.ultMeter = 0;      // 0..1
+    this.ultActive = false;
+    this.ultTimer = 0;       // durasi aktif tersisa
+    this.ultCooldown = 0;    // cooldown global setelah dipakai
+    this.ultDuration = 6;
+    this.ultCooldownMax = 20;
+    this._ultWasOn = false;
     // Lompat pagar
     this.jumpT = 0;        // waktu lompat (0 = tidak lompat)
     this.jumpDuration = 0.6;
@@ -85,6 +93,16 @@ export class HeroSystem {
     this.visionRing.position.y = 0.06;
     this.visionRing.scale.setScalar(HERO_WEAPONS.rifle.range);
     this.group.add(this.visionRing);
+
+    // Ultimate aura (tampil saat Rage aktif)
+    this.ultAura = new THREE.Mesh(
+      new THREE.RingGeometry(1.0, 1.35, 40),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.45 })
+    );
+    this.ultAura.rotation.x = -Math.PI / 2;
+    this.ultAura.position.y = 0.05;
+    this.ultAura.visible = false;
+    this.group.add(this.ultAura);
 
     this.scene.add(this.group);
 
@@ -148,11 +166,44 @@ export class HeroSystem {
     return leveled;
   }
 
+  // ===== ULTIMATE (Rage) =====
+  gainUlt(amt) {
+    this.ultMeter = Math.min(1, this.ultMeter + amt);
+    return this.ultMeter >= 1;
+  }
+
+  canUlt() {
+    return this.ultMeter >= 1 && this.ultCooldown <= 0 && !this.dead && !this.ultActive;
+  }
+
+  /**
+   * Aktifkan ultimate. Di sini hanya set state; efek visual diterapkan di main
+   * (via callback onUlt) karena butuh effectsSystem + zombieSystem.
+   */
+  triggerUlt() {
+    if (!this.canUlt()) return false;
+    this.ultMeter = 0;
+    this.ultActive = true;
+    this.ultTimer = this.ultDuration + 1; // +1 memberi ruang efek AoE instan
+    this.ultCooldown = this.ultCooldownMax;
+    return true;
+  }
+
   update(dt, onGoldEarned, opts = {}) {
     const fireRateMult = opts.fireRateMult || 1;
     const dmgMult = opts.dmgMult || 1;
     if (this.cooldown > 0) this.cooldown -= dt;
     if (this.iFrames > 0) this.iFrames -= dt;
+    if (this.ultCooldown > 0) this.ultCooldown = Math.max(0, this.ultCooldown - dt);
+    // Ultimate timer + AoE damage saat aktif
+    if (this.ultActive) {
+      this.ultTimer -= dt;
+      if (this.ultTimer <= 0) this.ultActive = false;
+      else if (opts.onUltTick && this.ultTimer <= this.ultDuration) {
+        opts.onUltTick(dt);
+      }
+    }
+    this._ultWasOn = this.ultActive;
 
     // Respawn
     if (this.dead) {
@@ -165,8 +216,10 @@ export class HeroSystem {
         this.group.visible = true;
         this.iFrames = 2;
       }
+      if (this.ultAura) this.ultAura.visible = false;
       return;
     }
+    if (this.ultAura) this.ultAura.visible = this.ultActive;
 
     // Move toward targetPos with obstacle avoidance around walls (or jump over)
     const toTarget = this.targetPos.clone().sub(this.group.position);

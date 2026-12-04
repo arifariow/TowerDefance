@@ -180,6 +180,10 @@ const eventBanner = document.getElementById('event-banner');
 const heroHpWrap = document.getElementById('hero-hp-wrap');
 const heroHpBar = document.getElementById('hero-hp-bar');
 const heroHpText = document.getElementById('hero-hp-text');
+const ultWrap = document.getElementById('ult-wrap');
+const ultFill = document.getElementById('ult-fill');
+const ultLabel = document.getElementById('ult-label');
+const btnUlt = document.getElementById('btn-ult');
 const minimapCanvas = document.getElementById('minimap');
 const tooltipEl = document.getElementById('tooltip');
 const priorityRow = document.getElementById('priority-row');
@@ -401,6 +405,18 @@ function updateHUD() {
     heroHpBar.style.width = `${Math.max(0, (heroSystem.hp / heroSystem.maxHp) * 100)}%`;
     heroHpText.textContent = heroSystem.dead ? '⬤' : `Lv${heroSystem.level} ${hp}`;
     heroHpWrap.classList.toggle('dead', heroSystem.dead);
+  }
+
+  // Ultimate meter
+  if (ultFill && btnUlt) {
+    const pct = Math.round(heroSystem.ultMeter * 100);
+    ultFill.style.width = `${pct}%`;
+    ultFill.classList.toggle('ready', heroSystem.canUlt());
+    const ready = heroSystem.canUlt();
+    btnUlt.disabled = !ready;
+    btnUlt.classList.toggle('ready', ready);
+    const cd = heroSystem.ultCooldown;
+    ultLabel.textContent = cd > 0 ? `${Math.ceil(cd)}` : ready ? 'ULT!' : 'ULT';
   }
 }
 
@@ -904,6 +920,11 @@ document.getElementById('btn-restart').addEventListener('click', () => {
   state.goldEarned = 0;
   state.lastSurviveBonus = 0;
   state.timeOfDay = 0;
+  heroSystem.ultMeter = 0;
+  heroSystem.ultActive = false;
+  heroSystem.ultTimer = 0;
+  heroSystem.ultCooldown = 0;
+  ultTickAccum = 0;
   btnSpeed.textContent = 'x1';
   btnSpeed.style.background = '';
   btnPause.style.background = '';
@@ -941,6 +962,9 @@ function onReward(r) {
       sfx.heroLevelUp();
       updateHUD();
     });
+    // Ultimate meter terisi dari kill (scale dgn reward)
+    heroSystem.gainUlt(Math.min(0.033, 0.004 + r * 0.0006));
+    updateHUD();
   }
 }
 
@@ -965,6 +989,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (k === 'p') { btnPause.click(); return; }
   if (k === 'm') { btnMute.click(); return; }
+  if (k === 'u' || k === 'x') { activateUltimate(); return; }
   if (k === 'b') { const rb = document.getElementById('btn-repair-all'); if (rb && !rb.disabled) rb.click(); return; }
   if (k === 'c') { camCtrl.resetToPreset(); return; }
   if (k === 'k') { cyclePov(); return; }
@@ -975,7 +1000,23 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// ===== Overlay kontekstual per POV =====
+// ===== Hero Ultimate (Rage) =====
+let ultTickAccum = 0;
+function activateUltimate() {
+  if (!heroSystem.canUlt()) return;
+  heroSystem.triggerUlt();
+  // Efek visual & suara penuh
+  const hp = heroSystem.group.position;
+  effectsSystem.spawnBurst(hp, 0xfbbf24, 30, 9);
+  effectsSystem.spawnRing(hp, 0xfbbf24, 5.5);
+  effectsSystem.addShake(0.7);
+  sfx.explosion();
+  eventBanner.textContent = 'RAGE! Hero melepaskan ultimate 🔥';
+  updateHUD();
+}
+
+btnUlt.addEventListener('click', activateUltimate);
+
 // War: penanda monster (merah). Defense: HP menara/barrier/base (hijau). Resource: income per bangunan (emas).
 // Implementasi: sprites 3D (Sprite) dengan teks canvas, di-update sesuai POV aktif.
 let povLabels = [];
@@ -1221,8 +1262,22 @@ function animate(now) {
     dmgMult: eventSystem.getBuff('turretDmg') ? 1.4 : 1
   };
   const heroOpts = {
-    fireRateMult: eventSystem.getBuff('heroFury') ? 1.4 : 1,
-    dmgMult: eventSystem.getBuff('heroFury') ? 1.3 : 1
+    fireRateMult: (eventSystem.getBuff('heroFury') ? 1.4 : 1) * (heroSystem.ultActive ? 1.8 : 1),
+    dmgMult: (eventSystem.getBuff('heroFury') ? 1.3 : 1) * (heroSystem.ultActive ? 1.5 : 1),
+    // Ultimate: AoE damage di sekitar hero selama Rage aktif
+    onUltTick: (dt) => {
+      const ULT_RADIUS = 6.5;
+      const ULT_DMG = 28;
+      const hp = heroSystem.group.position;
+      for (const z of [...zombieSystem.zombies]) {
+        if (z.group.position.distanceTo(hp) <= ULT_RADIUS) {
+          const r = zombieSystem.damageZombie(z, ULT_DMG);
+          if (r > 0) onReward(r);
+        }
+      }
+      // Pulkan visual (asap emas) tiap tick — ringan
+      if (Math.random() < 0.6) effectsSystem.spawnBurst(hp.clone().add(new THREE.Vector3((Math.random()-0.5)*2, 0.8, (Math.random()-0.5)*2)), 0xfbbf24, 2, 2.5);
+    }
   };
   const zombieOpts = {
     speedMult: (DIFFICULTY[difficulty].enemySpeedMult) * (eventSystem.getBuff('zombieSpeed') ? 1.25 : 1)

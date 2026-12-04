@@ -340,6 +340,7 @@ M5 — Meta & Longevity (achievement, prestige, n, mods): ID 901-999+
   - BUG: overlay War di-rebuild selalu tiap 0.25s → kini hanya saat jumlah zombie berubah
   - BUG: onEarthquake/onFreeRepair/repair-all tidak reset warna bangunan → tint simpan origHex + repaintBuildings()
   - BUG: restart tidak reset lastSurviveBonus/timeOfDay/povLabels/ghost → sudah dibersihkan
+- [x] F-087 hero ultimate (Rage): meter terisi dari kill (terlihat di HUD), aktifkan via tombol/hotkey U/X; selama aktif hero dapat +80% fire rate, +50% damage, dan AoE damage 28 di radius 6.5 + aura visual + screen shake. (1 ultimate; N-193 untuk 3 ultimate unik belum)
 - [ ] N-181 campaign multi-misi (story) — struktur lobby sudah siap
 
 ## M6 — Persiapan Konten (item baris, tidak dihitung sebagai progres game)

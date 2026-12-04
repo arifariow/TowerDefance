@@ -282,6 +282,40 @@ html, body {
 #hero-hp-wrap.dead .hero-hp-fill { background: #64748b; }
 #hero-hp-wrap.dead #hero-hp-text { color: #94a3b8; }
 
+/* Ultimate charge bar */
+.ult-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 62px;
+  height: 18px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.ult-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: linear-gradient(90deg, #fbbf24, #f59e0b);
+  transition: width 0.2s ease;
+}
+.ult-fill.ready { background: linear-gradient(90deg, #fde047, #f59e0b); box-shadow: 0 0 8px #fbbf24; }
+.ult-label {
+  position: relative;
+  font-size: 9px;
+  font-weight: 800;
+  color: #0f172a;
+  text-shadow: 0 0 3px #fde047;
+}
+.ult-btn { min-width: 64px; color: #fbbf24; border-color: rgba(251,191,36,0.4); }
+.ult-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.ult-btn.ready:not(:disabled) { border-color: #fbbf24; background: rgba(251,191,36,0.15); }
+
 #inspector-panel {
   position: fixed;
   bottom: 68px;
