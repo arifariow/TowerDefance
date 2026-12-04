@@ -161,12 +161,22 @@ export class TurretSystem {
       cooldown: 0,
       recoil: 0,
       totalSpent: cfg.cost,
+      priority: 'closest',   // 'closest' | 'strongest' | 'first'
+      chainLevel: 0,          // Tesla chain (laser special)
       group,
       head,
       spinner
     };
     this.turrets.push(turret);
     return turret;
+  }
+
+  setPriority(turret, priority) {
+    if (['closest', 'strongest', 'first'].includes(priority)) turret.priority = priority;
+  }
+
+  enableChain(turret) {
+    turret.chainLevel = 2; // jump up to 2 extra targets
   }
 
   getUpgradeCost(turret) {
@@ -188,7 +198,7 @@ export class TurretSystem {
     this.turrets = this.turrets.filter((t) => t !== turret);
   }
 
-  spawnProjectile(turret, target) {
+  spawnProjectile(turret, target, dmgMult = 1) {
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(turret.aoe > 0 ? 0.24 : 0.14, 8, 8),
       new THREE.MeshBasicMaterial({ color: turret.projColor })
@@ -200,13 +210,15 @@ export class TurretSystem {
       mesh,
       target,
       speed: 24,
-      dmg: turret.dmg,
+      dmg: Math.round(turret.dmg * dmgMult),
       aoe: turret.aoe,
       slow: turret.slow
     });
   }
 
-  update(dt, onGoldEarned) {
+  update(dt, onGoldEarned, opts = {}) {
+    const fireRateMult = opts.fireRateMult || 1;
+    const dmgMult = opts.dmgMult || 1;
     for (const t of this.turrets) {
       if (t.cooldown > 0) t.cooldown -= dt;
       if (t.spinner) t.spinner.rotation.y += dt * 2.5;
@@ -215,13 +227,17 @@ export class TurretSystem {
         t.head.position.z = -t.recoil * 0.18;
       }
 
-      // Find nearest zombie in range
+      // Select target per priority
       let nearest = null;
-      let minDist = t.range;
+      let bestScore = Infinity;
       for (const z of this.zombieSystem.zombies) {
         const d = t.group.position.distanceTo(z.group.position);
-        if (d <= minDist) {
-          minDist = d;
+        if (d > t.range) continue;
+        let score = d;
+        if (t.priority === 'strongest') score = -z.maxHp;   // highest hp first
+        else if (t.priority === 'first') score = d - z.reward * 0.5; // reward-weighted
+        if (score < bestScore) {
+          bestScore = score;
           nearest = z;
         }
       }
@@ -233,15 +249,32 @@ export class TurretSystem {
 
         if (t.cooldown <= 0) {
           if (t.type === 'laser') {
-            this.fireLaserBeam(t, nearest, onGoldEarned);
+            this.fireLaserBeam(t, nearest, onGoldEarned, dmgMult);
+            // Tesla chain: arc to additional targets
+            if (t.chainLevel > 0) {
+              let chained = [nearest];
+              for (let c = 0; c < t.chainLevel; c++) {
+                let best = null;
+                let bestD = 6.5;
+                for (const z of this.zombieSystem.zombies) {
+                  if (chained.includes(z)) continue;
+                  const d = chained[chained.length - 1].group.position.distanceTo(z.group.position);
+                  if (d < bestD) { bestD = d; best = z; }
+                }
+                if (best) {
+                  chained.push(best);
+                  this.fireLaserBeam(t, best, onGoldEarned, dmgMult * 0.6);
+                } else break;
+              }
+            }
             sfx.shootLaser();
           } else {
-            this.spawnProjectile(t, nearest);
+            this.spawnProjectile(t, nearest, dmgMult);
             if (t.type === 'mg') sfx.shootMG();
             else if (t.type === 'cannon') sfx.shootCannon();
             else sfx.shootFrost();
           }
-          t.cooldown = t.fireRate;
+          t.cooldown = t.fireRate / Math.max(0.1, fireRateMult);
           t.recoil = 1.0;
         }
       }
@@ -307,7 +340,7 @@ export class TurretSystem {
     }
   }
 
-  fireLaserBeam(turret, target, onGoldEarned) {
+  fireLaserBeam(turret, target, onGoldEarned, dmgMult = 1) {
     const start = turret.group.position.clone().add(new THREE.Vector3(0, 1.35, 0));
     const end = target.group.position.clone().add(new THREE.Vector3(0, 0.9, 0));
     const dist = start.distanceTo(end);
@@ -328,7 +361,7 @@ export class TurretSystem {
     if (this.effectsSystem) {
       this.effectsSystem.spawnBurst(end, 0xe879f9, 5, 3);
     }
-    const reward = this.zombieSystem.damageZombie(target, turret.dmg);
+    const reward = this.zombieSystem.damageZombie(target, Math.round(turret.dmg * dmgMult));
     if (reward > 0) onGoldEarned(reward);
   }
 

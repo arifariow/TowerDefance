@@ -26,7 +26,8 @@ renderer.shadowMap.enabled = true;
 container.appendChild(renderer.domElement);
 
 // Lighting
-scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+scene.add(ambientLight);
 const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
 dirLight.position.set(18, 32, 16);
 dirLight.castShadow = true;
@@ -42,12 +43,70 @@ scene.add(dirLight);
 
 const world = createWorld(scene);
 const wallSystem = new WallSystem(scene);
-const zombieSystem = new ZombieSystem(scene, wallSystem);
-const effectsSystem = new EffectsSystem(scene);
+const effectsSystem = new EffectsSystem(scene, camera);
+const zombieSystem = new ZombieSystem(scene, wallSystem, effectsSystem);
 const turretSystem = new TurretSystem(scene, zombieSystem, effectsSystem);
 const heroSystem = new HeroSystem(scene, zombieSystem, effectsSystem, wallSystem);
 const eventSystem = new EventSystem();
 const economySystem = new EconomySystem(scene);
+// Zombie perlu referensi hero & economy untuk menyerangnya (set setelah semuanya ada)
+zombieSystem.heroSystem = heroSystem;
+zombieSystem.economySystem = economySystem;
+zombieSystem.onBuildingDestroyed = (b) => {
+  state.incomePerSec = Math.max(0, state.incomePerSec - b.income);
+  eventBanner.textContent = `${b.name} hancur! Income -${b.income}/s`;
+  sfx.playTone(110, 50, 0.3, 'sawtooth', 0.08);
+  updateHUD();
+};
+
+// Difficulty presets — kontrol realisme & kekerasan
+const DIFFICULTY = {
+  normal: {
+    label: 'Normal',
+    startGold: 250,
+    enemyHpMult: 1.0,
+    enemySpeedMult: 1.0,
+    enemyDmgMult: 1.0,
+    goldMult: 1.0,
+    negativeBias: 0.0,
+    sky: 0x14181f,
+    fog: 0x14181f,
+    fogNear: 45,
+    fogFar: 85,
+    ambient: 0.65,
+    twilight: false
+  },
+  hard: {
+    label: 'Hard',
+    startGold: 210,
+    enemyHpMult: 1.35,
+    enemySpeedMult: 1.12,
+    enemyDmgMult: 1.3,
+    goldMult: 0.85,
+    negativeBias: 0.45,
+    sky: 0x151a29,
+    fog: 0x171c2e,
+    fogNear: 38,
+    fogFar: 72,
+    ambient: 0.55,
+    twilight: true
+  },
+  nightmare: {
+    label: 'Nightmare',
+    startGold: 180,
+    enemyHpMult: 1.8,
+    enemySpeedMult: 1.28,
+    enemyDmgMult: 1.6,
+    goldMult: 0.7,
+    negativeBias: 0.9,
+    sky: 0x0d0f1a,
+    fog: 0x0e111f,
+    fogNear: 30,
+    fogFar: 60,
+    ambient: 0.4,
+    twilight: true
+  }
+};
 
 // Game State
 const state = {
@@ -61,7 +120,11 @@ const state = {
   autoWave: false,
   activeTool: 'wall',
   selectedEntity: null,
-  isGameOver: false
+  isGameOver: false,
+  paused: false,
+  speed: 1,
+  kills: 0,
+  goldEarned: 0
 };
 
 // DOM Elements
@@ -70,8 +133,11 @@ const incomeEl = document.getElementById('income-display');
 const coreHpBar = document.getElementById('core-hp-bar');
 const coreHpText = document.getElementById('core-hp-text');
 const waveEl = document.getElementById('wave-display');
+const killEl = document.getElementById('kill-display');
 const btnNextWave = document.getElementById('btn-next-wave');
 const btnAutoWave = document.getElementById('btn-auto-wave');
+const btnSpeed = document.getElementById('btn-speed');
+const btnPause = document.getElementById('btn-pause');
 const btnMute = document.getElementById('btn-mute');
 const btnUpgCore = document.getElementById('btn-upg-core');
 const btnTutorial = document.getElementById('btn-tutorial');
@@ -79,6 +145,12 @@ const tutorialModal = document.getElementById('tutorial-modal');
 const btnCloseTutorial = document.getElementById('btn-close-tutorial');
 const lobbyModal = document.getElementById('lobby-modal');
 const eventBanner = document.getElementById('event-banner');
+const heroHpWrap = document.getElementById('hero-hp-wrap');
+const heroHpBar = document.getElementById('hero-hp-bar');
+const heroHpText = document.getElementById('hero-hp-text');
+const minimapCanvas = document.getElementById('minimap');
+const priorityRow = document.getElementById('priority-row');
+const priorityBtns = document.querySelectorAll('.priority-btn');
 
 // Range indicator ring for inspected turret
 const rangeRing = new THREE.Mesh(
@@ -131,6 +203,61 @@ const btnSell = document.getElementById('btn-sell');
 const btnCloseInspector = document.getElementById('btn-close-inspector');
 const gameoverModal = document.getElementById('gameover-modal');
 const gameoverStats = document.getElementById('gameover-stats');
+const pauseModal = document.getElementById('pause-modal');
+const pauseStats = document.getElementById('pause-stats');
+const btnResume = document.getElementById('btn-resume');
+const btnRestartPause = document.getElementById('btn-restart-pause');
+const btnLobbyPause = document.getElementById('btn-lobby-pause');
+
+// ---- Persistence (best stats) ----
+const SAVE_KEY = 'towerdefance_stats_v1';
+function loadStats() {
+  try {
+    return JSON.parse(localStorage.getItem(SAVE_KEY)) || { bestWave: 0, totalKills: 0, bestGold: 0 };
+  } catch {
+    return { bestWave: 0, totalKills: 0, bestGold: 0 };
+  }
+}
+function saveStats() {
+  const s = loadStats();
+  s.bestWave = Math.max(s.bestWave, state.wave);
+  s.totalKills += state.kills;
+  s.bestGold = Math.max(s.bestGold, state.goldEarned);
+  localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+  return s;
+}
+
+// ---- Achievements ----
+const ACHIEVEMENTS = {
+  first_wave: { id: 'first_wave', name: 'Langkah Pertama', desc: 'Selesaikan wave 1', icon: 'wave', check: () => state.wave >= 2 },
+  wave_10: { id: 'wave_10', name: 'Sepuluh Gelombang', desc: 'Capai wave 10', icon: 'wave', check: () => state.wave >= 10 },
+  wave_25: { id: 'wave_25', name: 'Veteran', desc: 'Capai wave 25', icon: 'wave', check: () => state.wave >= 25 },
+  kills_50: { id: 'kills_50', name: 'Pembunuh', desc: 'Bunuh 50 zombie', icon: 'gold', check: () => state.kills >= 50 },
+  kills_500: { id: 'kills_500', name: 'Mesin Pembunuh', desc: 'Bunuh 500 zombie', icon: 'gold', check: () => state.kills >= 500 },
+  gold_1000: { id: 'gold_1000', name: 'Kaya Raya', desc: 'Kumpulkan 1000 gold', icon: 'gold', check: () => state.goldEarned >= 1000 },
+  hero_lvl5: { id: 'hero_lvl5', name: 'Pahlawan Sejati', desc: 'Hero capai level 5', icon: 'war', check: () => heroSystem.level >= 5 },
+  turrets_10: { id: 'turrets_10', name: 'Benteng', desc: 'Pasang 10 turret', icon: 'laser', check: () => turretSystem.turrets.length >= 10 },
+};
+const ACH_KEY = 'towerdefance_ach_v1';
+function loadAch() {
+  try { return JSON.parse(localStorage.getItem(ACH_KEY)) || []; } catch { return []; }
+}
+function unlockedAch(id) {
+  return loadAch().includes(id);
+}
+function checkAchievements() {
+  const unlocked = loadAch();
+  let changed = false;
+  for (const a of Object.values(ACHIEVEMENTS)) {
+    if (!unlocked.includes(a.id) && a.check()) {
+      unlocked.push(a.id);
+      changed = true;
+      eventBanner.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px">🏆 <b>${a.name}:</b> ${a.desc}</span>`;
+      sfx.playTone(660, 990, 0.4, 'triangle', 0.09);
+    }
+  }
+  if (changed) localStorage.setItem(ACH_KEY, JSON.stringify(unlocked));
+}
 
 function updateHUD() {
   goldEl.textContent = Math.floor(state.gold);
@@ -141,8 +268,17 @@ function updateHUD() {
   const coreCost = Math.round(80 * Math.pow(1.45, state.coreLevel - 1));
   btnUpgCore.textContent = `Core + ($${coreCost})`;
   waveEl.textContent = `Wave ${state.wave} / 99999`;
+  if (killEl) killEl.textContent = `☠ ${state.kills}`;
   btnNextWave.disabled = state.waveActive || state.isGameOver;
   btnNextWave.textContent = state.waveActive ? 'Fighting...' : 'Start';
+
+  // Hero HP + level
+  if (heroHpWrap && heroSystem) {
+    const hp = Math.max(0, Math.ceil(heroSystem.hp));
+    heroHpBar.style.width = `${Math.max(0, (heroSystem.hp / heroSystem.maxHp) * 100)}%`;
+    heroHpText.textContent = heroSystem.dead ? '⬤' : `Lv${heroSystem.level} ${hp}`;
+    heroHpWrap.classList.toggle('dead', heroSystem.dead);
+  }
 }
 
 function setActivePovUI(pov) {
@@ -170,7 +306,8 @@ document.querySelectorAll('.tool-btn').forEach((btn) => {
 btnNextWave.addEventListener('click', () => {
   if (state.waveActive || state.isGameOver) return;
   state.waveActive = true;
-  zombieSystem.startWave(state.wave, difficulty);
+  const df = DIFFICULTY[difficulty];
+  zombieSystem.startWave(state.wave, difficulty, { hpMult: df.enemyHpMult, dmgMult: df.enemyDmgMult });
   updateHUD();
 });
 
@@ -183,6 +320,39 @@ btnAutoWave.addEventListener('click', () => {
 btnMute.addEventListener('click', () => {
   sfx.muted = !sfx.muted;
   btnMute.innerHTML = sfx.muted ? ICONS.soundOff : ICONS.soundOn;
+});
+
+btnPause.addEventListener('click', () => {
+  state.paused = !state.paused;
+  btnPause.style.background = state.paused ? '#f59e0b' : '';
+  if (state.paused) {
+    const st = loadStats();
+    pauseStats.textContent = `Wave ${state.wave} · Kills ${state.kills} · Best ${st.bestWave}`;
+    pauseModal.classList.remove('hidden');
+  } else {
+    pauseModal.classList.add('hidden');
+  }
+});
+
+btnResume.addEventListener('click', () => btnPause.click());
+btnRestartPause.addEventListener('click', () => {
+  pauseModal.classList.add('hidden');
+  state.paused = false;
+  btnPause.style.background = '';
+  document.getElementById('btn-restart').click();
+});
+btnLobbyPause.addEventListener('click', () => {
+  pauseModal.classList.add('hidden');
+  state.paused = false;
+  btnPause.style.background = '';
+  gameoverModal.classList.add('hidden');
+  lobbyModal.classList.remove('hidden');
+});
+
+btnSpeed.addEventListener('click', () => {
+  state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 3 : 1;
+  btnSpeed.textContent = `x${state.speed}`;
+  btnSpeed.style.background = state.speed > 1 ? '#0284c7' : '';
 });
 
 btnUpgCore.addEventListener('click', () => {
@@ -201,17 +371,31 @@ btnTutorial.addEventListener('click', () => tutorialModal.classList.remove('hidd
 btnCloseTutorial.addEventListener('click', () => tutorialModal.classList.add('hidden'));
 
 let difficulty = 'normal';
+// Apply visual theme + mechanical difficulty multipliers
+function applyDifficulty() {
+  const cfg = DIFFICULTY[difficulty];
+  scene.background = new THREE.Color(cfg.sky);
+  scene.fog = new THREE.Fog(cfg.fog, cfg.fogNear, cfg.fogFar);
+  ambientLight.intensity = cfg.ambient;
+  // Twilight: tint directional light toward cold/red for danger
+  dirLight.color.setHex(cfg.twilight ? 0xffd4c2 : 0xfffbeb);
+  state.gold = cfg.startGold;
+  state.goldEarned = 0;
+  updateHUD();
+}
+
 document.querySelectorAll('.weapon-btn[data-diff]').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.weapon-btn[data-diff]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     difficulty = btn.dataset.diff;
+    applyDifficulty();
   });
 });
 
 document.getElementById('btn-play-lobby').addEventListener('click', () => {
   lobbyModal.classList.add('hidden');
-  state.gold = difficulty === 'nightmare' ? 180 : difficulty === 'hard' ? 210 : 250;
+  state.gold = DIFFICULTY[difficulty].startGold;
   updateHUD();
 });
 
@@ -240,8 +424,20 @@ document.getElementById('btn-repair-all').addEventListener('click', () => {
     seg.hp = seg.maxHp;
     seg.wallMesh.material.color.setHex(0x64748b);
   }
+  // Reparasi bangunan economy juga
+  for (const b of economySystem.buildings) {
+    b.hp = b.maxHp;
+    for (const mat of b.mats) {
+      const c = mat.color.getHex();
+      mat.color.setRGB(
+        (c >> 16 & 255) / 255,
+        (c >> 8 & 255) / 255,
+        (c & 255) / 255
+      );
+    }
+  }
   sfx.build();
-  eventBanner.textContent = 'Semua tembok diperbaiki!';
+  eventBanner.textContent = 'Semua tembok & bangunan diperbaiki!';
   updateHUD();
 });
 
@@ -256,6 +452,7 @@ function openInspector(entity) {
   inspectorPanel.classList.remove('hidden');
   if (entity.type === 'wall') {
     rangeRing.visible = false;
+    if (priorityRow) priorityRow.classList.add('hidden');
     const upgCost = Math.round(25 * entity.level);
     inspectorTitle.textContent = `Wall Lv.${entity.level}`;
     inspectorStats.textContent = `HP: ${Math.ceil(entity.hp)}/${entity.maxHp}`;
@@ -271,10 +468,47 @@ function openInspector(entity) {
       wallSystem.removeSegment(entity);
       closeInspector();
     };
+  } else if (entity.type === 'building') {
+    rangeRing.visible = false;
+    if (priorityRow) priorityRow.classList.add('hidden');
+    const upgCost = economySystem.getUpgradeCost(entity);
+    inspectorTitle.textContent = `${entity.name} Lv.${entity.level}`;
+    inspectorStats.textContent = `HP: ${Math.ceil(entity.hp)}/${entity.maxHp} | Income: +${entity.income}/s`;
+    btnUpgrade.textContent = `Upgrade ($${upgCost})`;
+    btnUpgrade.onclick = () => {
+      if (state.gold < upgCost) return;
+      state.gold -= upgCost;
+      const prevIncome = entity.income;
+      const newIncome = economySystem.upgradeBuilding(entity);
+      state.incomePerSec += (newIncome - prevIncome);
+      openInspector(entity);
+      updateHUD();
+    };
+    btnSell.onclick = () => {
+      state.gold += Math.round(entity.totalSpent * 0.6);
+      state.incomePerSec -= entity.income;
+      economySystem.removeBuilding(entity);
+      closeInspector();
+      updateHUD();
+    };
   } else {
     rangeRing.position.set(entity.group.position.x, 0.08, entity.group.position.z);
     rangeRing.scale.setScalar(entity.range);
     rangeRing.visible = true;
+    // Show target-priority selector for turrets
+    if (priorityRow) priorityRow.classList.remove('hidden');
+    priorityBtns.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.priority === entity.priority);
+      btn.onclick = () => {
+        turretSystem.setPriority(entity, btn.dataset.priority);
+        priorityBtns.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      };
+    });
+    // Tesla chain: laser otomatis aktif saat level >= 3
+    if (entity.type === 'laser' && entity.level >= 3 && entity.chainLevel === 0) {
+      turretSystem.enableChain(entity);
+    }
     const upgCost = turretSystem.getUpgradeCost(entity);
     inspectorTitle.textContent = `${entity.name} Lv.${entity.level}`;
     inspectorStats.textContent = `HP: ${entity.hp}/${entity.maxHp} | DMG: ${entity.dmg} | Range: ${entity.range.toFixed(1)}`;
@@ -299,6 +533,7 @@ function closeInspector() {
   state.selectedEntity = null;
   rangeRing.visible = false;
   inspectorPanel.classList.add('hidden');
+  if (priorityRow) priorityRow.classList.add('hidden');
 }
 btnCloseInspector.addEventListener('click', closeInspector);
 
@@ -332,7 +567,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   } else if (state.activeTool === 'hero') {
     heroSystem.moveTo(pt);
   } else if (state.activeTool === 'inspect') {
-    // Find nearest turret or wall
+    // Find nearest turret, wall, or building
     let found = null;
     let bestDist = 2.0;
     for (const t of turretSystem.turrets) {
@@ -340,6 +575,15 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
       if (d < bestDist) {
         bestDist = d;
         found = t;
+      }
+    }
+    if (!found) {
+      for (const b of economySystem.buildings) {
+        const d = b.group.position.distanceTo(pt);
+        if (d < 2.6) {
+          found = b;
+          break;
+        }
       }
     }
     if (!found) {
@@ -421,6 +665,36 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   }
 });
 
+// ----- Camera pan/zoom -----
+let isPanning = false;
+let panStartX = 0;
+let panStartY = 0;
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  // Right / middle button starts panning (left button is reserved for tools/swipe)
+  if (e.button === 2 || e.button === 1) {
+    isPanning = true;
+    panStartX = e.clientX;
+    panStartY = e.clientY;
+    e.preventDefault();
+  }
+});
+renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+renderer.domElement.addEventListener('pointermove', (e) => {
+  if (isPanning) {
+    const dx = e.clientX - panStartX;
+    const dy = e.clientY - panStartY;
+    camCtrl.panBy(dx, dy);
+    panStartX = e.clientX;
+    panStartY = e.clientY;
+  }
+});
+window.addEventListener('pointerup', () => { isPanning = false; });
+renderer.domElement.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  camCtrl.addZoom(e.deltaY > 0 ? 2.5 : -2.5);
+}, { passive: false });
+
 // Restart
 document.getElementById('btn-restart').addEventListener('click', () => {
   wallSystem.clearAll();
@@ -438,6 +712,14 @@ document.getElementById('btn-restart').addEventListener('click', () => {
   state.wave = 1;
   state.waveActive = false;
   state.isGameOver = false;
+  state.paused = false;
+  state.speed = 1;
+  state.kills = 0;
+  state.goldEarned = 0;
+  btnSpeed.textContent = 'x1';
+  btnSpeed.style.background = '';
+  btnPause.style.background = '';
+  eventSystem.activeBuffs = {};
   gameoverModal.classList.add('hidden');
   closeInspector();
   updateHUD();
@@ -449,6 +731,107 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// Reward & gold helpers (handle multipliers + stats)
+function earnGold(amt) {
+  const mult = eventSystem.getBuff('goldMult2') ? 2 : 1;
+  const diffMult = DIFFICULTY[difficulty].goldMult;
+  const gained = Math.round(amt * mult * diffMult);
+  state.gold += gained;
+  state.goldEarned += gained;
+  updateHUD();
+}
+
+function onReward(r) {
+  if (r > 0) {
+    state.kills += 1;
+    earnGold(r);
+    // Hero XP (setiap kill)
+    heroSystem.gainXp(Math.max(2, Math.round(r * 0.5)), (lvl, maxHp) => {
+      eventBanner.textContent = `Hero naik ke level ${lvl}! Max HP ${maxHp}`;
+      sfx.playTone(520, 780, 0.3, 'triangle', 0.08);
+      updateHUD();
+    });
+  }
+}
+
+// Keyboard shortcuts
+const KEY_TOOL = {
+  '1': 'farm', '2': 'house', '3': 'shop', '4': 'bank',
+  q: 'wall', w: 'mg', e: 'cannon', r: 'frost', t: 'laser',
+  y: 'flame', u: 'sniper', i: 'inspect', h: 'hero'
+};
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (k === ' ') {
+    e.preventDefault();
+    if (btnNextWave && !btnNextWave.disabled) btnNextWave.click();
+    return;
+  }
+  if (k === 'p') { btnPause.click(); return; }
+  if (k === 'm') { btnMute.click(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (KEY_TOOL[k]) {
+    const btn = document.querySelector(`.tool-btn[data-tool="${KEY_TOOL[k]}"]`);
+    if (btn) btn.click();
+  }
+});
+
+// ----- Mini-map -----
+const MAP_SIZE = 130;
+function drawMiniMap() {
+  if (!minimapCanvas) return;
+  const ctx = minimapCanvas.getContext('2d');
+  const S = minimapCanvas.width;
+  ctx.clearRect(0, 0, S, S);
+  const px = (wx) => ((wx + MAP_SIZE / 2) / MAP_SIZE) * S;
+  const py = (wz) => ((wz + MAP_SIZE / 2) / MAP_SIZE) * S;
+
+  // Core (center)
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.arc(px(0), py(0), 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Turrets
+  ctx.fillStyle = '#f59e0b';
+  for (const t of turretSystem.turrets) {
+    ctx.fillRect(px(t.group.position.x) - 1.5, py(t.group.position.z) - 1.5, 3, 3);
+  }
+
+  // Buildings
+  ctx.fillStyle = '#4ade80';
+  for (const b of economySystem.buildings) {
+    ctx.fillRect(px(b.group.position.x) - 2, py(b.group.position.z) - 2, 4, 4);
+  }
+
+  // Walls (as lines)
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 2;
+  for (const w of wallSystem.segments) {
+    ctx.beginPath();
+    ctx.moveTo(px(w.start.x), py(w.start.z));
+    ctx.lineTo(px(w.end.x), py(w.end.z));
+    ctx.stroke();
+  }
+
+  // Zombies
+  ctx.fillStyle = '#ef4444';
+  for (const z of zombieSystem.zombies) {
+    const x = px(z.group.position.x);
+    const y = py(z.group.position.z);
+    ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+  }
+
+  // Hero
+  if (heroSystem.group.visible) {
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.arc(px(heroSystem.group.position.x), py(heroSystem.group.position.z), 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 // Main Loop
 let lastTime = performance.now();
 let elapsed = 0;
@@ -456,23 +839,48 @@ let incomeAccum = 0;
 
 function animate(now) {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  const rawDt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+  // Pause halts sim but still renders + camera tween
+  const dt = state.paused ? 0 : rawDt * state.speed;
   elapsed += dt;
 
-  camCtrl.update(dt);
+  camCtrl.update(rawDt);
   world.update(dt, elapsed);
   effectsSystem.update(dt);
+  effectsSystem.computeShake();
+  drawMiniMap();
   if (invalidRingTimer > 0) {
-    invalidRingTimer -= dt;
+    invalidRingTimer -= rawDt;
     if (invalidRingTimer <= 0) invalidRing.visible = false;
   }
 
-  if (!state.isGameOver) {
+  const buffs = eventSystem.activeBuffs;
+  const turretOpts = {
+    fireRateMult: eventSystem.getBuff('turretFireRate') ? 1.35 : 1,
+    dmgMult: eventSystem.getBuff('turretDmg') ? 1.4 : 1
+  };
+  const heroOpts = {
+    fireRateMult: eventSystem.getBuff('heroFury') ? 1.4 : 1,
+    dmgMult: eventSystem.getBuff('heroFury') ? 1.3 : 1
+  };
+  const zombieOpts = {
+    speedMult: (DIFFICULTY[difficulty].enemySpeedMult) * (eventSystem.getBuff('zombieSpeed') ? 1.25 : 1)
+  };
+  // Iron Walls: reduce wall damage taken
+  wallSystem.dmgReductionMult = eventSystem.getBuff('wallIron') ? 0.5 : null;
+
+  // Low-core vignette warning (UI overlay)
+  const corePct = state.maxCoreHp > 0 ? state.coreHp / state.maxCoreHp : 1;
+  document.body.classList.toggle('low-hp', !state.isGameOver && corePct < 0.3);
+
+  if (!state.isGameOver && !state.paused) {
     // Passive income from Resource Core
     incomeAccum += dt;
     if (incomeAccum >= 1.0) {
-      state.gold += state.incomePerSec;
+      let inc = state.incomePerSec;
+      if (buffs.incomeHalf) inc *= 0.5;
+      state.gold += inc;
       incomeAccum -= 1.0;
       updateHUD();
     }
@@ -482,24 +890,20 @@ function animate(now) {
       if (state.coreHp <= 0) {
         state.coreHp = 0;
         state.isGameOver = true;
-        gameoverStats.textContent = `Bertahan sampai Wave ${state.wave}`;
+        const st = saveStats();
+        gameoverStats.textContent = `Bertahan sampai Wave ${state.wave} — Kills ${state.kills}, Gold ${state.goldEarned} (Best ${st.bestWave})`;
         gameoverModal.classList.remove('hidden');
       }
       updateHUD();
-    });
+    }, zombieOpts);
 
-    turretSystem.update(dt, (reward) => {
-      state.gold += reward;
-      updateHUD();
-    });
-
-    heroSystem.update(dt, (reward) => {
-      state.gold += reward;
-      updateHUD();
-    });
+    turretSystem.update(dt, onReward, turretOpts);
+    heroSystem.update(dt, onReward, heroOpts);
 
     eventSystem.update(dt, state.waveActive, {
-      onGold: (amt) => { state.gold += amt; updateHUD(); },
+      negativeBias: DIFFICULTY[difficulty].negativeBias,
+      onGold: (amt) => earnGold(amt),
+      onTax: (amt) => { state.gold = Math.max(0, state.gold - amt); updateHUD(); },
       onFrostStorm: () => {
         for (const z of zombieSystem.zombies) zombieSystem.applySlow(z, 6.0);
       },
@@ -517,12 +921,13 @@ function animate(now) {
         for (const z of [...zombieSystem.zombies]) {
           if (z.group.position.length() < 16) {
             effectsSystem.spawnBurst(z.group.position, 0xe879f9, 8, 5);
-            const r = zombieSystem.damageZombie(z, 60);
-            if (r > 0) state.gold += r;
+            onReward(zombieSystem.damageZombie(z, 60));
           }
         }
-        updateHUD();
       },
+      onSpawnAmbush: () => zombieSystem.spawnAmbush(),
+      onStartBuff: (id, dur) => { buffs[id] = dur; },
+      onStartDebuff: (id, dur) => { buffs[id] = dur; },
       onEventStart: (ev) => {
         const iconHtml = ICONS[ev.icon] || '';
         eventBanner.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px">${iconHtml} <b>${ev.title}:</b> ${ev.desc}</span>`;
@@ -535,12 +940,16 @@ function animate(now) {
       state.wave += 1;
       state.incomePerSec += 2;
       state.gold += 40;
+      state.goldEarned += 40;
       if (state.autoWave) {
         state.waveActive = true;
-        zombieSystem.startWave(state.wave, difficulty);
+        const df = DIFFICULTY[difficulty];
+        zombieSystem.startWave(state.wave, difficulty, { hpMult: df.enemyHpMult, dmgMult: df.enemyDmgMult });
       }
       updateHUD();
     }
+
+    checkAchievements();
   }
 
   renderer.render(scene, camera);

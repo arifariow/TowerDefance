@@ -24,6 +24,17 @@ export class HeroSystem {
     this.targetPos = new THREE.Vector3(0, 0, 4.5);
     this.projectiles = [];
     this.bobPhase = 0;
+    // HP & karma
+    this.hp = 100;
+    this.maxHp = 100;
+    this.dead = false;
+    this.respawnTimer = 0;
+    this.respawnDelay = 4;
+    this.iFrames = 0;
+    // XP & level
+    this.xp = 0;
+    this.xpNext = 50;
+    this.level = 1;
 
     this.group = new THREE.Group();
     this.group.position.copy(this.targetPos);
@@ -99,8 +110,55 @@ export class HeroSystem {
     this.marker.visible = true;
   }
 
-  update(dt, onGoldEarned) {
+  takeDamage(amount) {
+    if (this.dead || this.iFrames > 0) return 0;
+    this.hp -= amount;
+    this.iFrames = 0.5;
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.dead = true;
+      this.respawnTimer = this.respawnDelay;
+      this.group.visible = false;
+      this.marker.visible = false;
+      return 1; // died
+    }
+    return 0;
+  }
+
+  gainXp(amount, onLevelUp) {
+    this.xp += amount;
+    let leveled = false;
+    while (this.xp >= this.xpNext) {
+      this.xp -= this.xpNext;
+      this.level += 1;
+      this.xpNext = Math.round(this.xpNext * 1.5);
+      this.maxHp = Math.round(this.maxHp * 1.15);
+      this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.3);
+      leveled = true;
+    }
+    if (leveled && onLevelUp) onLevelUp(this.level, this.maxHp);
+    return leveled;
+  }
+
+  update(dt, onGoldEarned, opts = {}) {
+    const fireRateMult = opts.fireRateMult || 1;
+    const dmgMult = opts.dmgMult || 1;
     if (this.cooldown > 0) this.cooldown -= dt;
+    if (this.iFrames > 0) this.iFrames -= dt;
+
+    // Respawn
+    if (this.dead) {
+      this.respawnTimer -= dt;
+      if (this.respawnTimer <= 0) {
+        this.dead = false;
+        this.hp = this.maxHp;
+        this.targetPos.set(0, 0, 4.5);
+        this.group.position.set(0, 0, 4.5);
+        this.group.visible = true;
+        this.iFrames = 2;
+      }
+      return;
+    }
 
     // Move toward targetPos with obstacle avoidance around walls
     const toTarget = this.targetPos.clone().sub(this.group.position);
@@ -159,14 +217,14 @@ export class HeroSystem {
             mesh,
             target: nearest,
             speed: 26,
-            dmg: cfg.dmg,
+            dmg: Math.round(cfg.dmg * dmgMult),
             aoe: cfg.aoe,
             color: cfg.color
           });
         }
         if (this.weaponKey === 'rocket') sfx.shootCannon();
         else sfx.shootMG();
-        this.cooldown = cfg.fireRate;
+        this.cooldown = cfg.fireRate / Math.max(0.1, fireRateMult);
       }
     }
 

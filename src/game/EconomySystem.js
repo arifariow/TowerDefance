@@ -69,9 +69,66 @@ export class EconomySystem {
     }
 
     this.scene.add(group);
-    const b = { type: typeKey, name: cfg.name, income: cfg.income, hp: 100, maxHp: 100, group };
+    const b = {
+      type: 'building',
+      kind: typeKey,
+      name: cfg.name,
+      income: cfg.income,
+      level: 1,
+      hp: 120,
+      maxHp: 120,
+      totalSpent: cfg.cost,
+      group,
+      // store materials for damage tinting
+      mats: []
+    };
+    group.traverse((child) => {
+      if (child.isMesh && child.material && child.material.color) {
+        b.mats.push(child.material);
+      }
+    });
     this.buildings.push(b);
     return b;
+  }
+
+  damageBuilding(b, amount) {
+    b.hp -= amount;
+    // visual tint: red when damaged
+    const ratio = Math.max(0, b.hp / b.maxHp);
+    for (const mat of b.mats) {
+      const c = mat.color.getHex();
+      const r = 0.85 + (1 - ratio) * 0.5;
+      mat.color.setRGB(
+        Math.min(1, (c >> 16 & 255) / 255) * r,
+        Math.min(1, (c >> 8 & 255) / 255) * (0.5 + ratio * 0.5),
+        Math.min(1, (c & 255) / 255) * (0.5 + ratio * 0.5)
+      );
+    }
+    if (b.hp <= 0) {
+      this.removeBuilding(b);
+      return true;
+    }
+    return false;
+  }
+
+  getUpgradeCost(b) {
+    return Math.round(40 * Math.pow(1.6, b.level - 1));
+  }
+
+  upgradeBuilding(b) {
+    const cost = this.getUpgradeCost(b);
+    b.level += 1;
+    b.maxHp = Math.round(b.maxHp * 1.4);
+    b.hp = b.maxHp;
+    b.income = Math.round(ECONOMY_CONFIGS[b.kind].income * (1 + (b.level - 1) * 0.5));
+    b.totalSpent += cost;
+    b.group.scale.setScalar(1 + (b.level - 1) * 0.08);
+    return b.income;
+  }
+
+  removeBuilding(b) {
+    this.scene.remove(b.group);
+    this.buildings = this.buildings.filter((x) => x !== b);
   }
 
   clearAll() {

@@ -4,10 +4,51 @@ import * as THREE from 'three';
  * Manages 3D particle bursts for bullet impacts, cannon explosions, and zombie deaths.
  */
 export class EffectsSystem {
-  constructor(scene) {
+  constructor(scene, camera = null) {
     this.scene = scene;
+    this.camera = camera;
     this.particles = [];
     this.rings = [];
+    this.projectiles = [];
+    this.floaters = [];
+    this.shake = 0;
+    this.shakeDecay = 4;
+  }
+
+  addFloater(pos, text, color = 0xffffff, size = 1) {
+    // Gunakan DOM overlay sederhana (paling murah & terbaca) — proyeksi ke layar
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 48;
+    const ctx = canvas.getContext('2d');
+    ctx.font = 'bold 26px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+    ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+    ctx.lineWidth = 4;
+    ctx.strokeText(text, 64, 32);
+    ctx.fillText(text, 64, 32);
+    const tex = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sprite = new THREE.Sprite(mat);
+    const s = 1.4 * size;
+    sprite.scale.set(s, s * 0.4, 1);
+    sprite.position.copy(pos).add(new THREE.Vector3(0, 2.2, 0));
+    this.scene.add(sprite);
+    this.floaters.push({ sprite, life: 1.1, maxLife: 1.1 });
+  }
+
+  addShake(amount) {
+    this.shake = Math.min(1, this.shake + amount);
+  }
+
+  computeShake() {
+    if (this.shake > 0 && this.camera) {
+      const m = this.shake * 0.4;
+      this.camera.position.x += (Math.random() - 0.5) * m;
+      this.camera.position.y += (Math.random() - 0.5) * m;
+      this.camera.position.z += (Math.random() - 0.5) * m;
+    }
   }
 
   spawnRing(pos, color, maxRadius = 3.2) {
@@ -41,7 +82,55 @@ export class EffectsSystem {
     }
   }
 
+  /**
+   * Projectile untuk zombie ranged (spitter/acid) — meluncur ke target lalu
+   * memberi damage ke core bila kena.
+   */
+  spawnProjectile(from, to, color, acid, dmg, zombieSystem, onCoreHit) {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(acid ? 0.2 : 0.14, 6, 6),
+      new THREE.MeshBasicMaterial({ color })
+    );
+    mesh.position.copy(from);
+    this.scene.add(mesh);
+
+    // Hash unique agar tidak bentrok dengan projectile lain
+    const dir = to.clone().sub(from).normalize();
+    const vel = dir.clone().multiplyScalar(acid ? 8 : 10);
+    const proj = {
+      mesh,
+      vel,
+      life: 4,
+      color,
+      acid,
+      dmg,
+      isZombieProj: true,
+      zombieSystem,
+      onCoreHit
+    };
+    this.projectiles.push(proj);
+    return proj;
+  }
+
   update(dt) {
+    // Decay screen shake
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - this.shakeDecay * dt);
+
+    // Floaters
+    for (let i = this.floaters.length - 1; i >= 0; i--) {
+      const f = this.floaters[i];
+      f.life -= dt;
+      if (f.life <= 0) {
+        this.scene.remove(f.sprite);
+        f.sprite.material.dispose();
+        f.sprite.material.map.dispose();
+        this.floaters.splice(i, 1);
+        continue;
+      }
+      f.sprite.position.y += dt * 1.6;
+      f.sprite.material.opacity = Math.min(1, f.life / f.maxLife);
+    }
+
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life -= dt;
@@ -53,6 +142,25 @@ export class EffectsSystem {
       p.vel.y -= 12 * dt;
       p.mesh.position.addScaledVector(p.vel, dt);
       p.mesh.scale.setScalar(Math.max(0.1, p.life * 2));
+    }
+
+    // Zombie ranged projectiles (spitter/acid)
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      if (!pr.isZombieProj) continue;
+      pr.life -= dt;
+      if (pr.life <= 0) {
+        this.scene.remove(pr.mesh);
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+      pr.mesh.position.addScaledVector(pr.vel, dt);
+      // Hit core (origin)?
+      if (pr.mesh.position.length() < 1.4) {
+        if (pr.onCoreHit) pr.onCoreHit(pr.dmg);
+        this.scene.remove(pr.mesh);
+        this.projectiles.splice(i, 1);
+      }
     }
 
     for (let i = this.rings.length - 1; i >= 0; i--) {
@@ -72,7 +180,15 @@ export class EffectsSystem {
   clearAll() {
     for (const p of this.particles) this.scene.remove(p.mesh);
     for (const r of this.rings) this.scene.remove(r.mesh);
+    for (const pr of this.projectiles) this.scene.remove(pr.mesh);
+    for (const f of this.floaters) {
+      this.scene.remove(f.sprite);
+      f.sprite.material.dispose();
+    }
     this.particles = [];
     this.rings = [];
+    this.projectiles = [];
+    this.floaters = [];
+    this.shake = 0;
   }
 }

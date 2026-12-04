@@ -101,7 +101,8 @@ export class WallSystem {
   }
 
   damageSegment(seg, amount) {
-    seg.hp -= amount;
+    const effective = this.dmgReductionMult ? amount * this.dmgReductionMult : amount;
+    seg.hp -= effective;
     const ratio = Math.max(0, seg.hp / seg.maxHp);
     seg.wallMesh.material.color.setRGB(
       0.39 + (1 - ratio) * 0.45,

@@ -3,40 +3,58 @@ import * as THREE from 'three';
 const ZOMBIE_TYPES = {
   normal: { hp: 45, speed: 3.2, dmg: 12, reward: 12, color: 0x4d7c0f, scale: 1.0 },
   runner: { hp: 28, speed: 5.4, dmg: 9, reward: 15, color: 0xa3e635, scale: 0.85 },
-  brute: { hp: 160, speed: 1.9, dmg: 28, reward: 35, color: 0x15803d, scale: 1.45 },
-  spitter: { hp: 55, speed: 4.0, dmg: 18, reward: 20, color: 0x9333ea, scale: 0.95 },
-  exploder: { hp: 70, speed: 4.5, dmg: 45, reward: 26, color: 0xea580c, scale: 1.1 },
-  boss: { hp: 520, speed: 1.4, dmg: 55, reward: 120, color: 0x991b1b, scale: 2.0 }
+  brute: { hp: 160, speed: 1.9, dmg: 28, reward: 35, color: 0x15803d, scale: 1.45, regen: 4 },
+  spitter: { hp: 55, speed: 4.0, dmg: 18, reward: 20, color: 0x9333ea, scale: 0.95, ranged: true, range: 11 },
+  exploder: { hp: 70, speed: 4.5, dmg: 45, reward: 26, color: 0xea580c, scale: 1.1, explodes: true, blast: 3.2 },
+  boss: { hp: 520, speed: 1.4, dmg: 55, reward: 120, color: 0x991b1b, scale: 2.0, explodes: true, blast: 4.5, armor: 6, regen: 10 },
+  // ===== NEW TYPES =====
+  crawler: { hp: 20, speed: 6.2, dmg: 6, reward: 10, color: 0x7c3aed, scale: 0.6, low: true },
+  tank: { hp: 420, speed: 1.15, dmg: 32, reward: 60, color: 0x3f4f5f, scale: 1.8, armor: 10, regen: 8 },
+  leaper: { hp: 45, speed: 4.8, dmg: 16, reward: 22, color: 0xf59e0b, scale: 0.9, leap: true, leapRange: 5 },
+  shaman: { hp: 90, speed: 3.0, dmg: 10, reward: 45, color: 0x0ea5e9, scale: 1.1, aura: true, auraRange: 6 },
+  acid: { hp: 50, speed: 3.6, dmg: 15, reward: 24, color: 0x84cc16, scale: 1.0, ranged: true, range: 10, acid: true },
+  ghost: { hp: 60, speed: 3.4, dmg: 20, reward: 30, color: 0xa5b4fc, scale: 1.0, phase: true, phaseCd: 3.0 }
 };
 
 /**
  * Manages semi-3D low-poly zombies with distinct shapes per type and full animations.
  */
 export class ZombieSystem {
-  constructor(scene, wallSystem) {
+  constructor(scene, wallSystem, effectsSystem = null) {
     this.scene = scene;
     this.wallSystem = wallSystem;
+    this.effectsSystem = effectsSystem;
     this.zombies = [];
     this.spawnQueue = [];
     this.spawnTimer = 0;
+    this.currentWaveScale = 1;
+    this.currentDmgMult = 1;
   }
 
-  startWave(waveNum, difficulty = 'normal') {
+  startWave(waveNum, difficulty = 'normal', muls = {}) {
     const w = Math.min(99999, Math.max(1, waveNum));
     const diffMult = difficulty === 'nightmare' ? 1.75 : difficulty === 'hard' ? 1.35 : 1.0;
-    this.currentWaveScale = (1 + (w - 1) * 0.18) * diffMult;
-    const count = Math.min(85, 8 + w * 4);
+    const hpMult = muls.hpMult || 1;
+    const dmgMult = muls.dmgMult || 1;
+    this.currentWaveScale = (1 + (w - 1) * 0.18) * diffMult * hpMult;
+    this.currentDmgMult = dmgMult;
+    const count = Math.min(110, 8 + w * 4);
     for (let i = 0; i < count; i++) {
       let type = 'normal';
       if (w >= 2 && i % 4 === 0) type = 'runner';
       if (w >= 3 && i % 7 === 0) type = 'brute';
       if (w >= 4 && i % 6 === 0) type = 'spitter';
       if (w >= 5 && i % 9 === 0) type = 'exploder';
+      // New types unlock progressively
+      if (w >= 2 && i % 11 === 0) type = 'crawler';
+      if (w >= 3 && i % 13 === 0) type = 'leaper';
+      if (w >= 4 && i % 15 === 0) type = 'acid';
+      if (w >= 6 && i % 17 === 0) type = 'ghost';
+      if (w >= 7 && i % 14 === 0) type = 'shaman';
+      if (w >= 8 && i % 19 === 0) type = 'tank';
       this.spawnQueue.push(type);
     }
-    if (w % 5 === 0) {
-      this.spawnQueue.push('boss');
-    }
+    if (w % 5 === 0) this.spawnQueue.push('boss');
     this.spawnTimer = 0.2;
   }
 
@@ -51,51 +69,61 @@ export class ZombieSystem {
     const bodyMat = new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.75 });
     const headMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.7 });
 
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 0.4), bodyMat);
-    torso.position.y = 0.85;
+    // Low profile (crawler) vs standard
+    const torsoY = cfg.low ? 0.5 : 0.85;
+    const headY = cfg.low ? 1.0 : 1.55;
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.6, cfg.low ? 0.5 : 0.9, 0.4), bodyMat);
+    torso.position.y = torsoY;
     torso.castShadow = true;
 
     const head = new THREE.Mesh(
-      typeKey === 'runner' ? new THREE.OctahedronGeometry(0.28, 0) : new THREE.BoxGeometry(0.45, 0.45, 0.45),
+      typeKey === 'runner' || typeKey === 'leaper' ? new THREE.OctahedronGeometry(0.28, 0) : new THREE.BoxGeometry(0.45, 0.45, 0.45),
       headMat
     );
-    head.position.y = 1.55;
+    head.position.y = headY;
     head.castShadow = true;
 
     const armL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.55), headMat);
-    armL.position.set(-0.38, 1.05, 0.25);
+    armL.position.set(-0.38, torsoY + 0.2, 0.25);
     const armR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.55), headMat);
-    armR.position.set(0.38, 1.05, 0.25);
+    armR.position.set(0.38, torsoY + 0.2, 0.25);
 
     group.add(torso, head, armL, armR);
 
-    // Distinct visual accessories per type
-    if (typeKey === 'brute') {
+    // Accessories per type
+    if (typeKey === 'brute' || typeKey === 'tank' || typeKey === 'boss') {
       const armorMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5 });
-      const shoulderL = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25, 0), armorMat);
-      shoulderL.position.set(-0.42, 1.25, 0);
-      const shoulderR = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25, 0), armorMat);
-      shoulderR.position.set(0.42, 1.25, 0);
-      group.add(shoulderL, shoulderR);
-    } else if (typeKey === 'runner') {
-      const spike = new THREE.Mesh(
-        new THREE.ConeGeometry(0.15, 0.45, 5),
-        new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 })
-      );
-      spike.position.set(0, 1.2, -0.25);
+      const sL = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25, 0), armorMat);
+      sL.position.set(-0.42, torsoY + 0.4, 0);
+      const sR = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25, 0), armorMat);
+      sR.position.set(0.42, torsoY + 0.4, 0);
+      group.add(sL, sR);
+    } else if (typeKey === 'runner' || typeKey === 'leaper') {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.45, 5), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }));
+      spike.position.set(0, torsoY + 0.4, -0.25);
       spike.rotation.x = -0.6;
       group.add(spike);
+    } else if (typeKey === 'ghost') {
+      const glowMat = new THREE.MeshStandardMaterial({ color: 0xa5b4fc, emissive: 0x6366f1, emissiveIntensity: 0.6, transparent: true, opacity: 0.8 });
+      torso.material = glowMat;
+      head.material = glowMat;
+      headMat.color.setHex(0xa5b4fc);
+    } else if (typeKey === 'shaman') {
+      const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 6), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.5 }));
+      staff.position.set(0.55, torsoY + 0.8, 0);
+      group.add(staff);
+    } else if (typeKey === 'acid') {
+      const sac = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x4d7c0f, emissiveIntensity: 0.4 }));
+      sac.position.set(0.35, torsoY + 0.5, 0.25);
+      group.add(sac);
     }
 
     group.scale.setScalar(cfg.scale);
     group.position.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
 
     // 3D Health Bar (visible when damaged)
-    const hpBg = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.9, 0.12),
-      new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
-    );
-    hpBg.position.y = 2.05;
+    const hpBg = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.12), new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide }));
+    hpBg.position.y = (cfg.low ? 1.3 : 2.05);
     hpBg.visible = false;
 
     const hpFill = new THREE.Mesh(
@@ -117,11 +145,27 @@ export class ZombieSystem {
       speed: cfg.speed,
       dmg: cfg.dmg,
       reward: cfg.reward,
+      armor: cfg.armor || 0,
+      ranged: !!cfg.ranged,
+      acid: !!cfg.acid,
+      range: cfg.range || 0,
+      explodes: !!cfg.explodes,
+      blast: cfg.blast || 0,
+      phase: !!cfg.phase,
+      phaseCd: cfg.phaseCd || 0,
+      aura: !!cfg.aura,
+      auraRange: cfg.auraRange || 0,
+      leap: !!cfg.leap,
+      leapRange: cfg.leapRange || 0,
+      regen: cfg.regen || 0,
+      low: !!cfg.low,
       slowTimer: 0,
       attackCooldown: 0,
+      rangeCooldown: 0,
       bobPhase: Math.random() * Math.PI * 2,
       group,
       bodyMat,
+      headMat,
       armL,
       armR,
       hpBg,
@@ -130,10 +174,23 @@ export class ZombieSystem {
   }
 
   damageZombie(z, amount) {
-    z.hp -= amount;
+    const eff = Math.max(1, amount - z.armor);
+    z.hp -= eff;
+    // Damage floater (throttled per zombie)
+    if (this.effectsSystem) {
+      if (!z._floaterCd || z._floaterCd <= 0) {
+        this.effectsSystem.addFloater(z.group.position, `${Math.round(eff)}`, 0xffffff, 0.7);
+        z._floaterCd = 0.35;
+      } else {
+        z._floaterCd -= 0.05;
+      }
+    }
     if (z.hp <= 0) {
-      this.scene.remove(z.group);
-      this.zombies = this.zombies.filter((item) => item !== z);
+      this.killZombie(z);
+      // Gold reward floater
+      if (this.effectsSystem) {
+        this.effectsSystem.addFloater(z.group.position, `+${z.reward}`, 0xfbbf24, 1.1);
+      }
       return z.reward;
     }
     z.hpBg.visible = true;
@@ -143,11 +200,49 @@ export class ZombieSystem {
     return 0;
   }
 
+  killZombie(z) {
+    this.scene.remove(z.group);
+    this.zombies = this.zombies.filter((item) => item !== z);
+    // Exploder / boss / tank: ledakan AoE
+    if (z.explodes && this.effectsSystem) {
+      this.effectsSystem.spawnBurst(z.group.position, 0xef4444, 18, 7);
+      this.effectsSystem.spawnRing(z.group.position, 0xef4444, z.blast);
+      this.effectsSystem.addShake(z.type === 'boss' ? 0.8 : 0.35);
+      const blastDmg = z.dmg * 1.4;
+      for (const other of [...this.zombies]) {
+        if (other.group.position.distanceTo(z.group.position) <= z.blast) {
+          other.hp -= blastDmg;
+          if (other.hp <= 0) this.killZombie(other);
+        }
+      }
+      if (this.wallSystem) {
+        for (const seg of this.wallSystem.segments) {
+          const res = this.wallSystem.closestPointOnSegment(z.group.position, seg.start, seg.end);
+          if (res.dist < z.blast) this.wallSystem.damageSegment(seg, blastDmg * 0.5);
+        }
+      }
+    }
+  }
+
   applySlow(z, duration = 2.0) {
     z.slowTimer = Math.max(z.slowTimer, duration);
   }
 
-  update(dt, onCoreHit) {
+  /**
+   * Spawn gelombang dadakan (event "Perlu!") dari arah utara.
+   */
+  spawnAmbush() {
+    for (let i = 0; i < 4; i++) {
+      this.spawnQueue.push(i % 2 === 0 ? 'runner' : 'normal');
+    }
+    // Force extra spawn near north for immediacy
+    for (let i = 0; i < 2; i++) {
+      this.spawnZombie('normal');
+    }
+  }
+
+  update(dt, onCoreHit, opts = {}) {
+    const speedMult = opts.speedMult || 1;
     if (this.spawnQueue.length > 0) {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
@@ -159,18 +254,41 @@ export class ZombieSystem {
     const corePos = new THREE.Vector3(0, 0, 0);
 
     for (const z of this.zombies) {
+      // Slow visual + regen
       if (z.slowTimer > 0) {
         z.slowTimer -= dt;
         z.bodyMat.emissive.setHex(0x0284c7);
       } else {
         z.bodyMat.emissive.setHex(0x000000);
       }
+      if (z.regen > 0 && z.hp < z.maxHp) {
+        z.hp = Math.min(z.maxHp, z.hp + z.regen * dt);
+      }
+      if (z.phase && z.phaseCd > 0) z.phaseCd -= dt;
 
       if (z.attackCooldown > 0) z.attackCooldown -= dt;
+      if (z.rangeCooldown > 0) z.rangeCooldown -= dt;
 
       const pos = z.group.position;
       const toCore = corePos.clone().sub(pos);
       const distToCore = toCore.length();
+
+      // Shaman aura: percepat zombie di sekitar
+      if (z.aura) {
+        for (const other of this.zombies) {
+          if (other !== z && other.group.position.distanceTo(pos) <= z.auraRange) {
+            other._auraSpeed = 1.25;
+          }
+        }
+      }
+
+      // Ranged attacker (spitter/acid): tembak sebelum mendekat
+      if (z.ranged && z.range > 0 && distToCore <= z.range && distToCore > 4.5) {
+        if (z.rangeCooldown <= 0) {
+          this.fireRanged(z, corePos, onCoreHit);
+          z.rangeCooldown = z.acid ? 2.2 : 1.8;
+        }
+      }
 
       let blockingWall = null;
       let minWallDist = 0.95;
@@ -182,33 +300,102 @@ export class ZombieSystem {
         }
       }
 
+      // Target hero jika dekat (dan hero tidak mati)
+      let targetPos = corePos;
+      let targetDist = distToCore;
+      let attackTarget = 'core';
+      if (this.heroSystem && !this.heroSystem.dead && this.heroSystem.group.visible) {
+        const heroPos = this.heroSystem.group.position;
+        const dHero = pos.distanceTo(heroPos);
+        if (dHero < 6.0 && dHero < distToCore) {
+          targetPos = heroPos;
+          targetDist = dHero;
+          attackTarget = 'hero';
+        }
+      }
+
+      // Bangunan economy: target jika sangat dekat (tanpa wall penghalang)
+      let nearbyBuilding = null;
+      if (!blockingWall && this.economySystem) {
+        let bestBD = 2.4;
+        for (const b of this.economySystem.buildings) {
+          const d = pos.distanceTo(b.group.position);
+          if (d < bestBD) {
+            bestBD = d;
+            nearbyBuilding = b;
+          }
+        }
+      }
+
+      // Ghost phasing: tembus tembok saat cooldown siap
+      if (blockingWall && z.phase && z.phaseCd <= 0) {
+        blockingWall = null;
+        z.phaseCd = 3.0;
+      }
+
       if (blockingWall) {
         z.bobPhase += dt * 8;
         z.armL.rotation.x = Math.sin(z.bobPhase) * 0.6;
         z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.6;
         if (z.attackCooldown <= 0) {
-          this.wallSystem.damageSegment(blockingWall, z.dmg);
+          const atk = (z.dmg * this.currentDmgMult);
+          this.wallSystem.damageSegment(blockingWall, atk);
           z.attackCooldown = 0.9;
         }
-      } else if (distToCore < 2.6) {
+      } else if (nearbyBuilding) {
         z.bobPhase += dt * 8;
         z.armL.rotation.x = Math.sin(z.bobPhase) * 0.6;
         z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.6;
         if (z.attackCooldown <= 0) {
-          onCoreHit(z.dmg);
+          const atk = (z.dmg * this.currentDmgMult);
+          const destroyed = this.economySystem.damageBuilding(nearbyBuilding, atk);
+          if (destroyed) {
+            if (this.effectsSystem) this.effectsSystem.spawnBurst(nearbyBuilding.group.position, 0x94a3b8, 12, 5);
+            if (this.onBuildingDestroyed) this.onBuildingDestroyed(nearbyBuilding);
+          }
+          z.attackCooldown = 0.9;
+        }
+      } else if (targetDist < (attackTarget === 'hero' ? 1.6 : 2.6)) {
+        z.bobPhase += dt * 8;
+        z.armL.rotation.x = Math.sin(z.bobPhase) * 0.6;
+        z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.6;
+        if (z.attackCooldown <= 0) {
+          const atk = (z.dmg * this.currentDmgMult);
+          if (attackTarget === 'hero') {
+            if (this.heroSystem && this.heroSystem.takeDamage(atk) === 1) {
+              // hero mati — kecilkan reward? tidak perlu
+            }
+          } else {
+            onCoreHit(atk);
+          }
           z.attackCooldown = 0.9;
         }
       } else {
-        const moveSpeed = z.slowTimer > 0 ? z.speed * 0.45 : z.speed;
-        toCore.normalize();
-        pos.addScaledVector(toCore, moveSpeed * dt);
-        z.group.rotation.y = Math.atan2(toCore.x, toCore.z);
-        z.bobPhase += dt * moveSpeed * 3.4;
-        z.group.position.y = Math.abs(Math.sin(z.bobPhase)) * 0.14;
-        z.armL.rotation.x = Math.sin(z.bobPhase) * 0.35;
-        z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.35;
+        // Leaper: lompat mendekat
+        let moveSpeed = (z.slowTimer > 0 ? z.speed * 0.45 : z.speed) * speedMult;
+        if (z._auraSpeed) moveSpeed *= z._auraSpeed;
+        const toTarget = targetPos.clone().sub(pos);
+        if (z.leap && targetDist <= z.leapRange) {
+          pos.addScaledVector(toTarget.normalize(), moveSpeed * dt * 3.5);
+          z.group.position.y = Math.abs(Math.sin(z.bobPhase)) * 0.4;
+        } else {
+          toTarget.normalize();
+          pos.addScaledVector(toTarget, moveSpeed * dt);
+          z.group.rotation.y = Math.atan2(toTarget.x, toTarget.z);
+          z.bobPhase += dt * moveSpeed * 3.4;
+          z.group.position.y = Math.abs(Math.sin(z.bobPhase)) * (z.low ? 0.06 : 0.14);
+          z.armL.rotation.x = Math.sin(z.bobPhase) * 0.35;
+          z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.35;
+        }
+        z._auraSpeed = 1;
       }
     }
+  }
+
+  fireRanged(z, target, onCoreHit) {
+    if (!this.effectsSystem) return;
+    const from = z.group.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+    this.effectsSystem.spawnProjectile(from, target, z.acid ? 0x84cc16 : 0x9333ea, z.acid, z.dmg, this, onCoreHit);
   }
 
   isWaveCleared() {
