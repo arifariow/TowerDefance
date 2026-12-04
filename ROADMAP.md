@@ -341,6 +341,17 @@ M5 — Meta & Longevity (achievement, prestige, n, mods): ID 901-999+
   - BUG: onEarthquake/onFreeRepair/repair-all tidak reset warna bangunan → tint simpan origHex + repaintBuildings()
   - BUG: restart tidak reset lastSurviveBonus/timeOfDay/povLabels/ghost → sudah dibersihkan
 - [x] F-087 hero ultimate (Rage): meter terisi dari kill (terlihat di HUD), aktifkan via tombol/hotkey U/X; selama aktif hero dapat +80% fire rate, +50% damage, dan AoE damage 28 di radius 6.5 + aura visual + screen shake. (1 ultimate; N-193 untuk 3 ultimate unik belum)
+- [x] N-193 hero ultimate x3 (Rage/Phalanx/Overdrive): meter independen (kill/damage diterima/gold dibelanjakan), cooldown global, tombol + hotkey U/X.
+- [x] N-192 hero skill tree: 3 branch (Damage/Speed/HP), 5 node per branch, unlock via XP (skill point per level), modal + hotkey G.
+- [x] N-190 hero class Tank: HP 220, speed lebih lambat, knockback di hit (pilih di lobby).
+- [x] N-195 turret baru: Railgun (pierce 4), Disruptor (slow-field), Mine (self-destruct AoE). Full UI + hotkey + ghost radius.
+- [x] N-200 zombie elite affixes (berserk/regen/exploder/armor/bloodlust) unlock gel bertahap, ring visual berwarna.
+- [x] N-202 mutasi tengah wave: zombie normal <30% HP di wave>=10 ber-mutasi (speed+HP naik, warna merah).
+- [x] A-003 boss skills: summon minion & slam AoE ber-telegraf.
+- [x] N-216 weather system (rain/snow/storm) terpisah dari event, efek mekanik + partikel.
+- [x] N-217 biome bonus per map (forest income+10%, desert fire+25%, snow slow+20%) + indikator HUD.
+- [x] N-204 bank: simpanan + deposit/withdraw + bunga 5%/30s (risiko penjarahan belum, hanya di event besar).
+- [x] N-219 object pooling: projectile/particles/rings/trail (anti-GC) + dispose di clearAll.
 - [ ] N-181 campaign multi-misi (story) — struktur lobby sudah siap
 
 ## M6 — Persiapan Konten (item baris, tidak dihitung sebagai progres game)
