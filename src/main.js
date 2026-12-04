@@ -279,7 +279,8 @@ scene.add(placementGhost);
 const GHOST_RADIUS = {
   farm: 1.1, house: 1.1, shop: 1.15, bank: 1.2,
   wall: 0.6, mg: 0.85, cannon: 0.95, frost: 0.9,
-  laser: 0.9, flame: 0.9, sniper: 0.95
+  laser: 0.9, flame: 0.9, sniper: 0.95, aa: 0.9,
+  railgun: 1.0, disruptor: 1.1, mine: 0.7
 };
 
 function isBuildTool() {
@@ -972,7 +973,8 @@ function onReward(r) {
 const KEY_TOOL = {
   '1': 'farm', '2': 'house', '3': 'shop', '4': 'bank',
   q: 'wall', w: 'mg', e: 'cannon', r: 'frost', t: 'laser',
-  y: 'flame', u: 'sniper', i: 'inspect', h: 'hero'
+  y: 'flame', u: 'sniper', i: 'inspect', h: 'hero',
+  o: 'railgun', l: 'disruptor', ';': 'mine', a: 'aa'
 };
 function cyclePov() {
   const next = camCtrl.swipe(1);

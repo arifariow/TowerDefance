@@ -79,6 +79,42 @@ export const TURRET_CONFIGS = {
     color: 0xf472b6,
     projColor: 0xec4899,
     antiAir: true
+  },
+  railgun: {
+    name: 'Railgun',
+    cost: 170,
+    range: 20,
+    fireRate: 1.6,
+    dmg: 60,
+    aoe: 0,
+    slow: false,
+    color: 0x22d3ee,
+    projColor: 0x67e8f9,
+    pierce: 4
+  },
+  disruptor: {
+    name: 'Disruptor',
+    cost: 140,
+    range: 8,
+    fireRate: 1.0,
+    dmg: 0,
+    aoe: 0,
+    slow: false,
+    color: 0xa78bfa,
+    projColor: 0xc4b5fd,
+    slowField: true
+  },
+  mine: {
+    name: 'Mine',
+    cost: 70,
+    range: 1.6,
+    fireRate: 0.5,
+    dmg: 80,
+    aoe: 2.5,
+    slow: false,
+    color: 0x64748b,
+    projColor: 0x94a3b8,
+    melee: true
   }
 };
 
@@ -93,6 +129,7 @@ export class TurretSystem {
     this.turrets = [];
     this.projectiles = [];
     this.beams = [];
+    this._time = 0;
   }
 
   addTurret(typeKey, pos) {
@@ -123,6 +160,7 @@ export class TurretSystem {
     head.add(body);
 
     let spinner = null;
+    let mineBlink = null;
     if (typeKey === 'mg') {
       const bMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6 });
       const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.95, 8), bMat);
@@ -147,6 +185,57 @@ export class TurretSystem {
       );
       spinner.position.set(0, 0.52, 0.25);
       head.add(spinner);
+    } else if (typeKey === 'railgun') {
+      // Laras panjang + coil torus
+      const barrel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.11, 1.6, 10),
+        new THREE.MeshStandardMaterial({ color: 0x155e75, metalness: 0.7, roughness: 0.3 })
+      );
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(0, 0.2, 0.8);
+      head.add(barrel);
+      const coil = new THREE.Mesh(
+        new THREE.TorusGeometry(0.2, 0.05, 6, 14),
+        new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x22d3ee, emissiveIntensity: 0.8 })
+      );
+      coil.position.set(0, 0.2, 0.55);
+      head.add(coil);
+    } else if (typeKey === 'disruptor') {
+      // Kubah ungu + ring mengambang
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.6, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: 0x7c3aed, emissive: 0x6d28d9, emissiveIntensity: 0.5, roughness: 0.5 })
+      );
+      dome.position.y = 0.4;
+      head.add(dome);
+      spinner = new THREE.Mesh(
+        new THREE.TorusGeometry(0.72, 0.05, 6, 20),
+        new THREE.MeshStandardMaterial({ color: 0xc4b5fd, emissive: 0xa78bfa, emissiveIntensity: 0.6 })
+      );
+      spinner.rotation.x = Math.PI / 2;
+      spinner.position.y = 0.55;
+      head.add(spinner);
+    } else if (typeKey === 'mine') {
+      // Kubah rendah + disk
+      const disk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.62, 0.25, 14),
+        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.5 })
+      );
+      disk.position.y = 0.12;
+      group.add(disk);
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 12, 9, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.45, roughness: 0.5 })
+      );
+      dome.position.y = 0.35;
+      group.add(dome);
+      const blink = new THREE.Mesh(
+        new THREE.SphereGeometry(0.06, 6, 6),
+        new THREE.MeshBasicMaterial({ color: 0xfca5a5 })
+      );
+      blink.position.y = 0.42;
+      group.add(blink);
+      mineBlink = blink;
     } else {
       spinner = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.32, 0),
@@ -178,6 +267,10 @@ export class TurretSystem {
       priority: 'closest',   // 'closest' | 'strongest' | 'first'
       chainLevel: 0,          // Tesla chain (laser special)
       antiAir: !!cfg.antiAir,
+      pierce: cfg.pierce || 0,
+      slowField: !!cfg.slowField,
+      melee: !!cfg.melee,
+      blink: mineBlink,
       group,
       head,
       spinner
@@ -341,12 +434,24 @@ export class TurretSystem {
     const dmgMult = opts.dmgMult || 1;
     const onKill = opts.onKill || null;
     this._lastOnKill = onKill;
+    this._time += dt;
     for (const t of this.turrets) {
       if (t.cooldown > 0) t.cooldown -= dt;
       if (t.spinner) t.spinner.rotation.y += dt * 2.5;
       if (t.recoil > 0) {
         t.recoil = Math.max(0, t.recoil - dt * 5);
         t.head.position.z = -t.recoil * 0.18;
+      }
+      // Mine blink animation
+      if (t.blink) t.blink.position.y = 0.42 + Math.sin(this._time * 6) * 0.06;
+
+      // Disruptor: slow-field aura (independent of firing)
+      if (t.slowField) {
+        for (const z of this.zombieSystem.zombies) {
+          if (z.group.position.distanceTo(t.group.position) <= t.range) {
+            this.zombieSystem.applySlow(z, 0.15);
+          }
+        }
       }
 
       // Select target per priority
@@ -395,6 +500,12 @@ export class TurretSystem {
               }
             }
             sfx.shootLaser();
+          } else if (t.type === 'railgun') {
+            this.fireRailgun(t, nearest, onGoldEarned, dmgMult);
+            sfx.shootCannon();
+          } else if (t.type === 'mine') {
+            // Melee: meledak saat zombie masuk radius
+            this.explodeMine(t, onGoldEarned, dmgMult);
           } else {
             this.spawnProjectile(t, nearest, dmgMult);
             if (t.type === 'mg') sfx.shootMG();
@@ -473,6 +584,62 @@ export class TurretSystem {
         b.mesh.material.opacity = b.life / 0.14;
       }
     }
+  }
+
+  explodeMine(turret, onGoldEarned, dmgMult = 1) {
+    const pos = turret.group.position;
+    if (this.effectsSystem) {
+      this.effectsSystem.spawnBurst(pos, 0x94a3b8, 18, 7);
+      this.effectsSystem.spawnRing(pos, 0xef4444, turret.aoe);
+      this.effectsSystem.addShake(0.4);
+    }
+    sfx.explosion();
+    for (const z of [...this.zombieSystem.zombies]) {
+      if (z.group.position.distanceTo(pos) <= turret.aoe) {
+        const reward = this.zombieSystem.damageZombie(z, Math.round(turret.dmg * dmgMult));
+        if (reward > 0) {
+          if (onGoldEarned) onGoldEarned(reward);
+          if (this._lastOnKill) this._lastOnKill(z);
+        }
+      }
+    }
+    this.removeTurret(turret); // self-destruct
+  }
+
+  fireRailgun(turret, target, onGoldEarned, dmgMult = 1) {
+    const start = turret.group.position.clone().add(new THREE.Vector3(0, 0.95, 0));
+    const end = target.group.position.clone().add(new THREE.Vector3(0, 0.9, 0));
+    const dir = end.clone().sub(start).normalize();
+    const dist = start.distanceTo(end);
+    // Beam visual
+    const beamGeo = new THREE.CylinderGeometry(0.05, 0.05, dist, 6);
+    beamGeo.rotateX(Math.PI / 2);
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.9 });
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.position.copy(start).lerp(end, 0.5);
+    beam.lookAt(end);
+    this.scene.add(beam);
+    this.beams.push({ mesh: beam, life: 0.12 });
+    // Pierce: damage semua zombie yang dekat dengan garis
+    const hits = [];
+    for (const z of this.zombieSystem.zombies) {
+      const zp = z.group.position.clone().add(new THREE.Vector3(0, 0.9, 0));
+      // jarak titik ke segmen garis
+      const t = Math.max(0, Math.min(1, zp.clone().sub(start).dot(dir) / (dist || 1)));
+      const proj = start.clone().addScaledVector(dir, t * dist);
+      if (proj.distanceTo(zp) < 0.9) hits.push(z);
+    }
+    hits.sort((a, b) => a.group.position.distanceTo(start) - b.group.position.distanceTo(start));
+    const pierce = turret.pierce || 1;
+    for (let i = 0; i < hits.length && i < pierce; i++) {
+      const z = hits[i];
+      const reward = this.zombieSystem.damageZombie(z, Math.round(turret.dmg * dmgMult));
+      if (reward > 0) {
+        if (onGoldEarned) onGoldEarned(reward);
+        if (this._lastOnKill) this._lastOnKill(z);
+      }
+    }
+    if (this.effectsSystem) this.effectsSystem.spawnBurst(end, 0x67e8f9, 6, 5);
   }
 
   fireLaserBeam(turret, target, onGoldEarned, dmgMult = 1) {
