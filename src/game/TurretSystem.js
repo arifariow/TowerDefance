@@ -134,12 +134,14 @@ export class TurretSystem {
     this._trailPool = [];
   }
 
-  addTurret(typeKey, pos) {
+  /**
+   * Bangun mesh visual turret (tanpa logika) — dipakai untuk penempatan asli
+   * DAN untuk ghost preview yang sesuai bentuk asli.
+   * Mengembalikan { group, head, spinner, mineBlink }.
+   */
+  buildTurretMesh(typeKey) {
     const cfg = TURRET_CONFIGS[typeKey];
-    if (!cfg) return null;
-
     const group = new THREE.Group();
-    group.position.set(pos.x, 0, pos.z);
 
     const base = new THREE.Mesh(
       new THREE.CylinderGeometry(0.75, 0.9, 0.6, 12),
@@ -152,7 +154,6 @@ export class TurretSystem {
     const head = new THREE.Group();
     head.position.y = 0.85;
 
-    // Body organik: kubah/sphere ("blender")
     const body = new THREE.Mesh(
       new THREE.SphereGeometry(0.52, 14, 12),
       new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.5 })
@@ -188,7 +189,6 @@ export class TurretSystem {
       spinner.position.set(0, 0.52, 0.25);
       head.add(spinner);
     } else if (typeKey === 'railgun') {
-      // Laras panjang + coil torus
       const barrel = new THREE.Mesh(
         new THREE.CylinderGeometry(0.09, 0.11, 1.6, 10),
         new THREE.MeshStandardMaterial({ color: 0x155e75, metalness: 0.7, roughness: 0.3 })
@@ -203,7 +203,6 @@ export class TurretSystem {
       coil.position.set(0, 0.2, 0.55);
       head.add(coil);
     } else if (typeKey === 'disruptor') {
-      // Kubah ungu + ring mengambang
       const dome = new THREE.Mesh(
         new THREE.SphereGeometry(0.6, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
         new THREE.MeshStandardMaterial({ color: 0x7c3aed, emissive: 0x6d28d9, emissiveIntensity: 0.5, roughness: 0.5 })
@@ -218,7 +217,6 @@ export class TurretSystem {
       spinner.position.y = 0.55;
       head.add(spinner);
     } else if (typeKey === 'mine') {
-      // Kubah rendah + disk
       const disk = new THREE.Mesh(
         new THREE.CylinderGeometry(0.55, 0.62, 0.25, 14),
         new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.5 })
@@ -248,6 +246,15 @@ export class TurretSystem {
     }
 
     group.add(head);
+    return { group, head, spinner, mineBlink };
+  }
+
+  addTurret(typeKey, pos) {
+    const cfg = TURRET_CONFIGS[typeKey];
+    if (!cfg) return null;
+
+    const { group, head, spinner, mineBlink } = this.buildTurretMesh(typeKey);
+    group.position.set(pos.x, 0, pos.z);
     this.scene.add(group);
 
     const turret = {

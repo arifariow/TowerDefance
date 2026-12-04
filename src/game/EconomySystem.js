@@ -16,14 +16,15 @@ export class EconomySystem {
     this.buildings = [];
   }
 
-  addBuilding(typeKey, pos) {
-    const cfg = ECONOMY_CONFIGS[typeKey];
-    if (!cfg) return null;
-
+  /**
+   * Bangun mesh visual bangunan (tanpa logika) — dipakai untuk penempatan asli
+   * DAN untuk ghost preview yang sesuai bentuk asli.
+   * Mengembalikan THREE.Group baru.
+   */
+  buildMesh(kind) {
+    const cfg = ECONOMY_CONFIGS[kind];
     const group = new THREE.Group();
-    group.position.set(pos.x, 0, pos.z);
-
-    if (typeKey === 'farm') {
+    if (kind === 'farm') {
       const plot = new THREE.Mesh(
         new THREE.BoxGeometry(2.2, 0.2, 2.2),
         new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
@@ -38,8 +39,7 @@ export class EconomySystem {
         crop.position.set(i, 0.45, i * 0.5);
         group.add(crop);
       }
-    } else if (typeKey === 'house') {
-      // Rumah organik: silinder bulat + atap kubah
+    } else if (kind === 'house') {
       const base = new THREE.Mesh(
         new THREE.CylinderGeometry(0.95, 1.0, 1.2, 16),
         new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 })
@@ -55,7 +55,6 @@ export class EconomySystem {
       roof.castShadow = true;
       group.add(base, roof);
     } else {
-      // Toko/Bank organik: silinder membulat
       const base = new THREE.Mesh(
         new THREE.CylinderGeometry(1.05, 1.15, 1.4, 16),
         new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 })
@@ -69,6 +68,15 @@ export class EconomySystem {
       awning.position.y = 1.25;
       group.add(base, awning);
     }
+    return group;
+  }
+
+  addBuilding(typeKey, pos) {
+    const cfg = ECONOMY_CONFIGS[typeKey];
+    if (!cfg) return null;
+
+    const group = this.buildMesh(typeKey);
+    group.position.set(pos.x, 0, pos.z);
 
     this.scene.add(group);
     const b = {
@@ -110,7 +118,10 @@ export class EconomySystem {
         Math.min(1, (c & 255) / 255) * (0.5 + ratio * 0.5)
       );
     }
+    // Efek percikan/kerusakan visual (callback di-set dari main.js)
+    if (this.onDamage) this.onDamage(b, amount);
     if (b.hp <= 0) {
+      if (this.onDestroyed) this.onDestroyed(b);
       this.removeBuilding(b);
       return true;
     }

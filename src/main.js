@@ -88,6 +88,15 @@ zombieSystem.onBuildingDestroyed = (b) => {
   sfx.explosion();
   updateHUD();
 };
+// Efek percikan saat bangunan kena damage
+economySystem.onDamage = (b, amount) => {
+  effectsSystem.spawnBurst(b.group.position, 0x94a3b8, 3, 3);
+};
+economySystem.onDestroyed = (b) => {
+  effectsSystem.spawnBurst(b.group.position, 0x94a3b8, 22, 7);
+  effectsSystem.spawnRing(b.group.position, 0x94a3b8, 2.5);
+  effectsSystem.addShake(0.4);
+};
 
 // Difficulty presets — kontrol realisme & kekerasan
 const DIFFICULTY = {
@@ -282,24 +291,52 @@ function showInvalidPlacement(pt) {
   eventBanner.textContent = 'Tidak bisa menumpuk bangunan di area ini!';
 }
 
-// ===== Placement ghost preview (opacity ~50%) =====
-// Disc + ring footprint untuk memberi visual peletakan: hijau = aman, merah = nabrak.
+// ===== Placement ghost preview (bentuk asli, opacity ~50%) =====
+// Ghost menampilkan mesh ASLI bangunan/turret (semi-transparan) + ground disc
+// sebagai footprint: hijau = aman, merah = nabrak.
 const placementGhost = new THREE.Group();
 const ghostDisc = new THREE.Mesh(
   new THREE.CircleGeometry(1, 24),
-  new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.28, depthWrite: false })
+  new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.22, depthWrite: false })
 );
 ghostDisc.rotation.x = -Math.PI / 2;
-ghostDisc.position.y = 0.06;
+ghostDisc.position.y = 0.05;
 const ghostRing = new THREE.Mesh(
   new THREE.RingGeometry(0.92, 1.0, 32),
-  new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+  new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false })
 );
 ghostRing.rotation.x = -Math.PI / 2;
-ghostRing.position.y = 0.08;
+ghostRing.position.y = 0.07;
 placementGhost.add(ghostDisc, ghostRing);
 placementGhost.visible = false;
 scene.add(placementGhost);
+
+// Cache mesh ghost per tool (dibangun sekali, di-clone untuk preview)
+const ghostMeshCache = {};
+function getGhostMesh(tool) {
+  if (ghostMeshCache[tool]) return ghostMeshCache[tool];
+  let mesh = null;
+  if (ECONOMY_CONFIGS[tool]) {
+    mesh = economySystem.buildMesh(tool);
+  } else if (TURRET_CONFIGS[tool]) {
+    mesh = turretSystem.buildTurretMesh(tool).group;
+  }
+  if (mesh) {
+    // jadikan semi-transparan
+    mesh.traverse((c) => {
+      if (c.isMesh && c.material) {
+        c.material = new THREE.MeshBasicMaterial({
+          color: c.material.color ? c.material.color.getHex() : 0xffffff,
+          transparent: true,
+          opacity: 0.5,
+          depthWrite: false
+        });
+      }
+    });
+    ghostMeshCache[tool] = mesh;
+  }
+  return mesh;
+}
 
 const GHOST_RADIUS = {
   farm: 1.1, house: 1.1, shop: 1.15, bank: 1.2,
@@ -324,16 +361,30 @@ function updatePlacementGhost(clientX, clientY) {
   }
   const valid = isPlacementValid(pt);
   const radius = GHOST_RADIUS[state.activeTool] || 1;
-  ghostDisc.material.color.setHex(valid ? 0x22c55e : 0xef4444);
-  ghostRing.material.color.setHex(valid ? 0x22c55e : 0xef4444);
+  const col = valid ? 0x22c55e : 0xef4444;
+  ghostDisc.material.color.setHex(col);
+  ghostRing.material.color.setHex(col);
   ghostDisc.scale.setScalar(radius);
   ghostRing.scale.setScalar(radius);
   placementGhost.position.set(pt.x, 0, pt.z);
   placementGhost.visible = true;
+
+  // Pakai mesh asli (kalau ada) sebagai bentuk ghost, tint ikut valid
+  const shapeMesh = getGhostMesh(state.activeTool);
+  if (shapeMesh) {
+    if (!placementGhost.children.includes(shapeMesh)) placementGhost.add(shapeMesh);
+    shapeMesh.traverse((c) => {
+      if (c.isMesh && c.material) c.material.color.setHex(col === 0x22c55e ? 0x22c55e : 0xef4444);
+    });
+    shapeMesh.visible = true;
+  }
 }
 
 function hidePlacementGhost() {
   placementGhost.visible = false;
+  for (const m of Object.values(ghostMeshCache)) {
+    if (m && m.visible) m.visible = false;
+  }
 }
 const inspectorPanel = document.getElementById('inspector-panel');
 const inspectorTitle = document.getElementById('inspector-title');

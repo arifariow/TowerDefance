@@ -215,7 +215,8 @@ export class ZombieSystem {
       bossSkillCd: 0,   // cooldown skill boss
       bossSummonTimer: 0, // timer summon minion
       bossSlamT: 0,      // telegraph slam
-      _bossHad: false
+      _bossHad: false,
+      _hitFlash: 0
     });
     this.applyAffixVisual(this.zombies[this.zombies.length - 1]);
   }
@@ -244,6 +245,8 @@ export class ZombieSystem {
   damageZombie(z, amount) {
     const eff = Math.max(1, amount - z.armor);
     z.hp -= eff;
+    // Hit-flash cepat (flash putih) — more juicy
+    z._hitFlash = 0.08;
     // Bloodlust affix: setiap damage diterima → speed up 3s
     if (z.affix === 'bloodlust') z._bloodlustT = 3;
     // Damage floater (throttled per zombie)
@@ -351,6 +354,13 @@ export class ZombieSystem {
       }
       // Spin affix ring
       if (z.affixRing) z.affixRing.rotation.z += dt * 2;
+
+      // Hit-flash: material terang sesaat
+      if (z._hitFlash > 0) {
+        z._hitFlash -= dt;
+        z.bodyMat.emissive.setHex(0xffffff);
+        if (z._hitFlash <= 0) z.bodyMat.emissive.setHex(0x000000);
+      }
 
       // ===== Boss unique skills (A-003) =====
       if (z.type === 'boss') {
@@ -597,9 +607,14 @@ export class ZombieSystem {
           pos.addScaledVector(toTarget, moveSpeed * dt);
           z.group.rotation.y = Math.atan2(toTarget.x, toTarget.z);
           z.bobPhase += dt * moveSpeed * 3.4;
-          z.group.position.y = Math.abs(Math.sin(z.bobPhase)) * (z.low ? 0.06 : 0.14);
-          z.armL.rotation.x = Math.sin(z.bobPhase) * 0.35;
-          z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.35;
+          const bob = Math.sin(z.bobPhase);
+          z.group.position.y = Math.abs(bob) * (z.low ? 0.06 : 0.14);
+          // Arm swing penuh + body roll/lean hidup
+          z.armL.rotation.x = bob * 0.55;
+          z.armR.rotation.x = -bob * 0.55;
+          z.armL.rotation.z = Math.sin(z.bobPhase * 0.5) * 0.3;
+          z.armR.rotation.z = -Math.sin(z.bobPhase * 0.5) * 0.3;
+          z.group.rotation.z = Math.sin(z.bobPhase * 0.5) * 0.06;
         }
         z._auraSpeed = 1;
       }
