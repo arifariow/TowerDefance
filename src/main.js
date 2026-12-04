@@ -202,6 +202,16 @@ const bankRow = document.getElementById('bank-row');
 const bankSavingsEl = document.getElementById('bank-savings');
 const btnDeposit = document.getElementById('btn-deposit');
 const btnWithdraw = document.getElementById('btn-withdraw');
+const skillModal = document.getElementById('skill-modal');
+const btnSkill = document.getElementById('btn-skill');
+const skillPointsTitle = document.getElementById('skill-points-title');
+const btnSkillDmg = document.getElementById('btn-skill-dmg');
+const btnSkillSpeed = document.getElementById('btn-skill-speed');
+const btnSkillHp = document.getElementById('btn-skill-hp');
+const btnCloseSkill = document.getElementById('btn-close-skill');
+const skillDmgLabel = document.getElementById('skill-dmg-label');
+const skillSpeedLabel = document.getElementById('skill-speed-label');
+const skillHpLabel = document.getElementById('skill-hp-label');
 
 // ===== Tooltip statistik (hover item sidebar) =====
 function bindTooltips() {
@@ -424,16 +434,23 @@ function updateHUD() {
     heroHpWrap.classList.toggle('dead', heroSystem.dead);
   }
 
-  // Ultimate meter
+  // Ultimate meter (multi: rage/phalanx/overdrive)
   if (ultFill && btnUlt) {
-    const pct = Math.round(heroSystem.ultMeter * 100);
+    const readyKind = heroSystem.nextReadyUlt();
+    const pct = readyKind === 'phalanx' ? Math.round(heroSystem.ultMeter2 * 100)
+      : readyKind === 'overdrive' ? Math.round(heroSystem.ultMeter3 * 100)
+      : Math.round(heroSystem.ultMeter * 100);
     ultFill.style.width = `${pct}%`;
-    ultFill.classList.toggle('ready', heroSystem.canUlt());
-    const ready = heroSystem.canUlt();
+    ultFill.classList.toggle('ready', !!readyKind);
+    const ready = !!readyKind;
     btnUlt.disabled = !ready;
     btnUlt.classList.toggle('ready', ready);
     const cd = heroSystem.ultCooldown;
-    ultLabel.textContent = cd > 0 ? `${Math.ceil(cd)}` : ready ? 'ULT!' : 'ULT';
+    const kindLabel = readyKind === 'rage' ? 'RAGE' : readyKind === 'phalanx' ? 'PHX' : readyKind === 'overdrive' ? 'OVR' : '';
+    ultLabel.textContent = cd > 0 ? `${Math.ceil(cd)}` : ready ? kindLabel : 'ULT';
+    // badge skill points
+    const skEl = document.getElementById('skill-points');
+    if (skEl) skEl.textContent = `⚙${heroSystem.skillPoints}`;
   }
 }
 
@@ -516,7 +533,7 @@ btnSpeed.addEventListener('click', () => {
 btnUpgCore.addEventListener('click', () => {
   const cost = Math.round(80 * Math.pow(1.45, state.coreLevel - 1));
   if (state.gold < cost || state.isGameOver) return;
-  state.gold -= cost;
+  spendGold(cost);
   state.coreLevel += 1;
   state.incomePerSec += 4;
   state.maxCoreHp += 150;
@@ -646,7 +663,7 @@ document.querySelectorAll('.weapon-btn[data-weapon]').forEach((btn) => {
 
 document.getElementById('btn-repair-all').addEventListener('click', () => {
   if (state.gold < 50 || state.isGameOver) return;
-  state.gold -= 50;
+  spendGold(50);
   for (const seg of wallSystem.segments) {
     seg.hp = seg.maxHp;
     seg.wallMesh.material.color.setHex(0x64748b);
@@ -679,7 +696,7 @@ function openInspector(entity) {
     btnUpgrade.textContent = `Repair/Upg ($${upgCost})`;
     btnUpgrade.onclick = () => {
       if (state.gold < upgCost) return;
-      state.gold -= upgCost;
+      spendGold(upgCost);
       wallSystem.upgradeSegment(entity);
       openInspector(entity);
       updateHUD();
@@ -721,7 +738,7 @@ function openInspector(entity) {
     btnUpgrade.textContent = `Upgrade ($${upgCost})`;
     btnUpgrade.onclick = () => {
       if (state.gold < upgCost) return;
-      state.gold -= upgCost;
+      spendGold(upgCost);
       const prevIncome = entity.income;
       const newIncome = economySystem.upgradeBuilding(entity);
       state.incomePerSec += (newIncome - prevIncome);
@@ -759,7 +776,7 @@ function openInspector(entity) {
     btnUpgrade.textContent = `Upgrade ($${upgCost})`;
     btnUpgrade.onclick = () => {
       if (state.gold < upgCost) return;
-      state.gold -= upgCost;
+      spendGold(upgCost);
       turretSystem.upgradeTurret(entity);
       openInspector(entity);
       updateHUD();
@@ -845,7 +862,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
       return;
     }
     if (state.gold >= cfg.cost) {
-      state.gold -= cfg.cost;
+      spendGold(cfg.cost);
       economySystem.addBuilding(state.activeTool, pt);
       state.incomePerSec += cfg.income;
       sfx.build();
@@ -858,7 +875,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
       return;
     }
     if (state.gold >= cfg.cost) {
-      state.gold -= cfg.cost;
+      spendGold(cfg.cost);
       turretSystem.addTurret(state.activeTool, pt);
       sfx.build();
       updateHUD();
@@ -900,7 +917,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
       const len = drawStart.distanceTo(pt);
       const cost = Math.ceil(len * WALL_COST_PER_UNIT);
       if (len >= 0.8 && state.gold >= cost) {
-        state.gold -= cost;
+        spendGold(cost);
         wallSystem.addSegment(drawStart, pt);
         sfx.build();
         updateHUD();
@@ -968,6 +985,10 @@ document.getElementById('btn-restart').addEventListener('click', () => {
   heroSystem.ultActive = false;
   heroSystem.ultTimer = 0;
   heroSystem.ultCooldown = 0;
+  heroSystem.ultMeter2 = 0;
+  heroSystem.ultMeter3 = 0;
+  heroSystem.phalanxT = 0;
+  heroSystem.overdriveT = 0;
   ultTickAccum = 0;
   btnSpeed.textContent = 'x1';
   btnSpeed.style.background = '';
@@ -993,6 +1014,13 @@ function earnGold(amt) {
   const gained = Math.round(amt * mult * diffMult);
   state.gold += gained;
   state.goldEarned += gained;
+  updateHUD();
+}
+
+// Overdrive (ult #3) terisi dari gold yang dibelanjakan
+function spendGold(amt) {
+  state.gold -= amt;
+  heroSystem.gainUlt3(amt / 500);
   updateHUD();
 }
 
@@ -1035,6 +1063,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 'p') { btnPause.click(); return; }
   if (k === 'm') { btnMute.click(); return; }
   if (k === 'u' || k === 'x') { activateUltimate(); return; }
+  if (k === 'g') { btnSkill.click(); return; }
   if (k === 'b') { const rb = document.getElementById('btn-repair-all'); if (rb && !rb.disabled) rb.click(); return; }
   if (k === 'c') { camCtrl.resetToPreset(); return; }
   if (k === 'k') { cyclePov(); return; }
@@ -1045,22 +1074,54 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// ===== Hero Ultimate (Rage) =====
+// ===== Hero Ultimate (Rage/Phalanx/Overdrive) =====
 let ultTickAccum = 0;
 function activateUltimate() {
-  if (!heroSystem.canUlt()) return;
-  heroSystem.triggerUlt();
-  // Efek visual & suara penuh
+  const kind = heroSystem.nextReadyUlt();
+  if (!kind) return;
+  heroSystem.triggerUlt(kind);
   const hp = heroSystem.group.position;
-  effectsSystem.spawnBurst(hp, 0xfbbf24, 30, 9);
-  effectsSystem.spawnRing(hp, 0xfbbf24, 5.5);
-  effectsSystem.addShake(0.7);
-  sfx.explosion();
-  eventBanner.textContent = 'RAGE! Hero melepaskan ultimate 🔥';
+  if (kind === 'rage') {
+    effectsSystem.spawnBurst(hp, 0xfbbf24, 30, 9);
+    effectsSystem.spawnRing(hp, 0xfbbf24, 5.5);
+    effectsSystem.addShake(0.7);
+    sfx.explosion();
+    eventBanner.textContent = 'RAGE! Hero melepaskan ultimate 🔥';
+  } else if (kind === 'phalanx') {
+    effectsSystem.spawnBurst(hp, 0x38bdf8, 24, 8);
+    effectsSystem.spawnRing(hp, 0x38bdf8, 4.5);
+    sfx.build();
+    eventBanner.textContent = 'PHALANX! Hero kebal & memulihkan HP 🛡';
+  } else {
+    effectsSystem.spawnBurst(hp, 0xf59e0b, 26, 9);
+    effectsSystem.spawnRing(hp, 0xf59e0b, 5);
+    effectsSystem.addShake(0.5);
+    sfx.shootLaser();
+    eventBanner.textContent = 'OVERDRIVE! Senjata x3 kecepatan ⚡';
+  }
   updateHUD();
 }
 
 btnUlt.addEventListener('click', activateUltimate);
+
+// ===== Skill Tree (N-192) =====
+function refreshSkillModal() {
+  skillPointsTitle.textContent = `Skill Points: ${heroSystem.skillPoints}`;
+  skillDmgLabel.textContent = `${heroSystem.skills.dmgUp}/5`;
+  skillSpeedLabel.textContent = `${heroSystem.skills.speedUp}/5`;
+  skillHpLabel.textContent = `${heroSystem.skills.hpUp}/5`;
+  btnSkillDmg.disabled = heroSystem.skillPoints <= 0 || heroSystem.skills.dmgUp >= 5;
+  btnSkillSpeed.disabled = heroSystem.skillPoints <= 0 || heroSystem.skills.speedUp >= 5;
+  btnSkillHp.disabled = heroSystem.skillPoints <= 0 || heroSystem.skills.hpUp >= 5;
+}
+btnSkill.addEventListener('click', () => {
+  refreshSkillModal();
+  skillModal.classList.remove('hidden');
+});
+btnCloseSkill.addEventListener('click', () => skillModal.classList.add('hidden'));
+btnSkillDmg.addEventListener('click', () => { heroSystem.learnSkill('dmgUp'); refreshSkillModal(); updateHUD(); });
+btnSkillSpeed.addEventListener('click', () => { heroSystem.learnSkill('speedUp'); refreshSkillModal(); updateHUD(); });
+btnSkillHp.addEventListener('click', () => { heroSystem.learnSkill('hpUp'); refreshSkillModal(); updateHUD(); });
 
 // War: penanda monster (merah). Defense: HP menara/barrier/base (hijau). Resource: income per bangunan (emas).
 // Implementasi: sprites 3D (Sprite) dengan teks canvas, di-update sesuai POV aktif.
@@ -1309,8 +1370,8 @@ function animate(now) {
     dmgMult: (eventSystem.getBuff('turretDmg') ? 1.4 : 1) * weatherSystem.getTurretDmgBonus() * (biomeBonus.fireDmgMult || 1)
   };
   const heroOpts = {
-    fireRateMult: (eventSystem.getBuff('heroFury') ? 1.4 : 1) * (heroSystem.ultActive ? 1.8 : 1),
-    dmgMult: (eventSystem.getBuff('heroFury') ? 1.3 : 1) * (heroSystem.ultActive ? 1.5 : 1),
+    fireRateMult: (eventSystem.getBuff('heroFury') ? 1.4 : 1) * (heroSystem.ultActive ? 1.8 : 1) * (heroSystem.overdriveT > 0 ? 2.2 : 1),
+    dmgMult: (eventSystem.getBuff('heroFury') ? 1.3 : 1) * (heroSystem.ultActive ? 1.5 : 1) * heroSystem.getDmgMult() * (heroSystem.overdriveT > 0 ? 1.4 : 1),
     // Ultimate: AoE damage di sekitar hero selama Rage aktif
     onUltTick: (dt) => {
       const ULT_RADIUS = 6.5;
@@ -1389,7 +1450,6 @@ function animate(now) {
       }
     } });
     heroSystem.update(dt, onReward, heroOpts);
-
     // Animasi aksesoris upgrade (bob/rotasi kecil)
     const tAcc = elapsed * 2;
     for (const t of turretSystem.turrets) {

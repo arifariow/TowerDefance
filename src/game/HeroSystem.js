@@ -43,6 +43,15 @@ export class HeroSystem {
     this.ultDuration = 6;
     this.ultCooldownMax = 20;
     this._ultWasOn = false;
+    // Ultimate #2 Phalanx (perisai) & #3 Overdrive (senjata)
+    this.ultMeter2 = 0;
+    this.ultMeter3 = 0;
+    this.phalanxT = 0;
+    this.overdriveT = 0;
+    this.ultKind = 'rage';
+    // Skill tree (N-192)
+    this.skillPoints = 0;
+    this.skills = { dmgUp: 0, speedUp: 0, hpUp: 0 };
     // Lompat pagar
     this.jumpT = 0;        // waktu lompat (0 = tidak lompat)
     this.jumpDuration = 0.6;
@@ -138,6 +147,8 @@ export class HeroSystem {
 
   takeDamage(amount) {
     if (this.dead || this.iFrames > 0) return 0;
+    // Phalanx meter terisi dari damage yang diterima
+    this.gainUlt2(amount / 100);
     this.hp -= amount;
     this.iFrames = 0.5;
     if (this.hp <= 0) {
@@ -158,6 +169,7 @@ export class HeroSystem {
       this.xp -= this.xpNext;
       this.level += 1;
       this.xpNext = Math.round(this.xpNext * 1.5);
+      this.skillPoints += 1;
       this.maxHp = Math.round(this.maxHp * 1.15);
       this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.3);
       leveled = true;
@@ -166,32 +178,80 @@ export class HeroSystem {
     return leveled;
   }
 
-  // ===== ULTIMATE (Rage) =====
+  // ===== ULTIMATE (Rage/Phalanx/Overdrive) =====
   gainUlt(amt) {
     this.ultMeter = Math.min(1, this.ultMeter + amt);
     return this.ultMeter >= 1;
+  }
+  gainUlt2(amt) {
+    this.ultMeter2 = Math.min(1, this.ultMeter2 + amt);
+    return this.ultMeter2 >= 1;
+  }
+  gainUlt3(amt) {
+    this.ultMeter3 = Math.min(1, this.ultMeter3 + amt);
+    return this.ultMeter3 >= 1;
   }
 
   canUlt() {
     return this.ultMeter >= 1 && this.ultCooldown <= 0 && !this.dead && !this.ultActive;
   }
+  canUlt2() {
+    return this.ultMeter2 >= 1 && this.ultCooldown <= 0 && !this.dead && !this.ultActive;
+  }
+  canUlt3() {
+    return this.ultMeter3 >= 1 && this.ultCooldown <= 0 && !this.dead && !this.ultActive;
+  }
+
+  // Dapatkan ultimate yang siap (prioritas: rage, phalanx, overdrive)
+  nextReadyUlt() {
+    if (this.canUlt()) return 'rage';
+    if (this.canUlt2()) return 'phalanx';
+    if (this.canUlt3()) return 'overdrive';
+    return null;
+  }
 
   /**
-   * Aktifkan ultimate. Di sini hanya set state; efek visual diterapkan di main
-   * (via callback onUlt) karena butuh effectsSystem + zombieSystem.
+   * Aktifkan ultimate. kind: 'rage' | 'phalanx' | 'overdrive'.
    */
-  triggerUlt() {
-    if (!this.canUlt()) return false;
-    this.ultMeter = 0;
-    this.ultActive = true;
-    this.ultTimer = this.ultDuration + 1; // +1 memberi ruang efek AoE instan
+  triggerUlt(kind = 'rage') {
+    let ready = false;
+    if (kind === 'phalanx') ready = this.canUlt2();
+    else if (kind === 'overdrive') ready = this.canUlt3();
+    else ready = this.canUlt();
+    if (!ready) return false;
+    if (kind === 'phalanx') { this.ultMeter2 = 0; this.phalanxT = 3; }
+    else if (kind === 'overdrive') { this.ultMeter3 = 0; this.overdriveT = 5; }
+    else { this.ultMeter = 0; this.ultActive = true; this.ultTimer = this.ultDuration + 1; }
+    this.ultKind = kind;
     this.ultCooldown = this.ultCooldownMax;
     return true;
+  }
+
+  // ===== SKILL TREE (N-192) =====
+  learnSkill(branch) {
+    if (this.skillPoints <= 0) return false;
+    if (this.skills[branch] === undefined) return false;
+    if (this.skills[branch] >= 5) return false;
+    this.skills[branch] += 1;
+    this.skillPoints -= 1;
+    if (branch === 'hpUp') {
+      this.maxHp = Math.round(this.maxHp * 1.1);
+      this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.2);
+    }
+    return true;
+  }
+  getDmgMult() {
+    return 1 + this.skills.dmgUp * 0.05;
+  }
+  getSpeedMult() {
+    return 1 + this.skills.speedUp * 0.04;
   }
 
   update(dt, onGoldEarned, opts = {}) {
     const fireRateMult = opts.fireRateMult || 1;
     const dmgMult = opts.dmgMult || 1;
+    const effSpeed = this.speed * this.getSpeedMult();
+    this._effSpeed = effSpeed;
     if (this.cooldown > 0) this.cooldown -= dt;
     if (this.iFrames > 0) this.iFrames -= dt;
     if (this.ultCooldown > 0) this.ultCooldown = Math.max(0, this.ultCooldown - dt);
@@ -203,7 +263,16 @@ export class HeroSystem {
         opts.onUltTick(dt);
       }
     }
-    this._ultWasOn = this.ultActive;
+    // Phalanx (perisai): i-frames + regen, 3s
+    if (this.phalanxT > 0) {
+      this.phalanxT -= dt;
+      this.iFrames = Math.max(this.iFrames, 0.1);
+      this.hp = Math.min(this.maxHp, this.hp + 25 * dt);
+      if (this.phalanxT <= 0) this.phalanxT = 0;
+    }
+    // Overdrive (senjata): timer ditangani di main via heroOpts
+    if (this.overdriveT > 0) this.overdriveT = Math.max(0, this.overdriveT - dt);
+    this._ultWasOn = this.ultActive || this.phalanxT > 0 || this.overdriveT > 0;
 
     // Respawn
     if (this.dead) {
@@ -232,7 +301,7 @@ export class HeroSystem {
       const prog = Math.min(1, this.jumpT / this.jumpDuration);
       const forward = this.jumpDir.clone();
       forward.y = 0;
-      this.group.position.addScaledVector(forward, this.speed * 1.35 * dt);
+      this.group.position.addScaledVector(forward, effSpeed * 1.35 * dt);
       // Parabola
       this.group.position.y = Math.sin(prog * Math.PI) * this.jumpHeight;
       this.group.rotation.y = Math.atan2(forward.x, forward.z);
@@ -258,7 +327,7 @@ export class HeroSystem {
         // Lompati pagar
         this.jumpT = 0.001;
         this.jumpDir.copy(toTarget);
-        this.group.position.addScaledVector(toTarget, this.speed * 0.4 * dt); // sedikit dorongan awal
+        this.group.position.addScaledVector(toTarget, effSpeed * 0.4 * dt); // sedikit dorongan awal
         if (sfx.jump) sfx.jump();
       } else {
         if (this.wallSystem) {
@@ -274,7 +343,7 @@ export class HeroSystem {
             }
           }
         }
-        this.group.position.addScaledVector(toTarget, this.speed * dt);
+        this.group.position.addScaledVector(toTarget, effSpeed * dt);
         this.group.rotation.y = Math.atan2(toTarget.x, toTarget.z);
         this.bobPhase += dt * 14;
         this.group.position.y = Math.abs(Math.sin(this.bobPhase)) * 0.15;

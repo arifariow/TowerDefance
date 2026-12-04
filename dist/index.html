@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Wall Defense — Semi-3D Zombie Survival</title>
-  <script type="module" crossorigin src="/assets/index-VAUZKROQ.js"></script>
+  <script type="module" crossorigin src="/assets/index-CJt-7Xn6.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/vendor-JuD_Ws2I.js">
   <link rel="stylesheet" crossorigin href="/assets/index-Bj8A7-Rv.css">
 </head>
@@ -163,6 +163,8 @@
       <span id="ult-label" class="ult-label">ULT</span>
     </div>
     <button id="btn-ult" class="weapon-btn ult-btn" disabled>⚡ Rage</button>
+    <button id="btn-skill" class="weapon-btn ult-btn" title="Skill Tree">⚙ Skill</button>
+    <span id="skill-points" class="sub-stat">⚙0</span>
     <button class="weapon-btn active" data-weapon="rifle">Rifle</button>
     <button class="weapon-btn" data-weapon="shotgun">Shotgun</button>
     <button class="weapon-btn" data-weapon="sniper">Sniper</button>
@@ -272,6 +274,29 @@
   </div>
 
   <!-- Low-HP vignette (via body class) -->
+  <!-- Skill Tree Modal (N-192) -->
+  <div id="skill-modal" class="hidden">
+    <div class="modal-card" style="max-width:380px;text-align:left">
+      <h2 style="margin-bottom:10px;text-align:center">⚙ Skill Tree</h2>
+      <div id="skill-points-title" style="text-align:center;font-size:13px;color:#fbbf24;margin-bottom:10px">Skill Points: 0</div>
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+        <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(30,41,59,.6);padding:8px;border-radius:10px">
+          <span>Damage +5%/node</span><span id="skill-dmg-label">0/5</span>
+          <button id="btn-skill-dmg" class="priority-btn">+</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(30,41,59,.6);padding:8px;border-radius:10px">
+          <span>Speed +4%/node</span><span id="skill-speed-label">0/5</span>
+          <button id="btn-skill-speed" class="priority-btn">+</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(30,41,59,.6);padding:8px;border-radius:10px">
+          <span>HP +10%/node</span><span id="skill-hp-label">0/5</span>
+          <button id="btn-skill-hp" class="priority-btn">+</button>
+        </div>
+      </div>
+      <button id="btn-close-skill" class="action-btn" style="width:100%;margin-top:12px">Tutup</button>
+    </div>
+  </div>
+
   <!-- Pause Overlay -->
   <div id="pause-modal" class="hidden">
     <div class="modal-card">
