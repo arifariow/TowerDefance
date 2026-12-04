@@ -246,6 +246,9 @@
       </div>
 
       <div class="lobby-best" id="lobby-best">—</div>
+      <div style="display:flex;gap:8px;justify-content:center;margin-top:6px">
+        <button id="btn-open-shop" class="weapon-btn" style="color:#c084fc;border-color:rgba(192,132,252,.4)">🟣 Upgrade Permanen</button>
+      </div>
 
       <button id="btn-play-lobby" class="action-btn cta-btn">⚔ MULAI BERTAHAN</button>
       <button id="btn-lobby-tutorial" class="action-btn muted" style="width:100%">Panduan Bermain</button>
@@ -287,6 +290,16 @@
       <h2 style="font-size:22px;margin-bottom:4px">Wave Selesai! 🎉</h2>
       <p style="font-size:13px;color:#cbd5e1;margin-bottom:14px">Pilih satu penguatan untuk run ini:</p>
       <div id="choice-cards" style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"></div>
+    </div>
+  </div>
+
+  <!-- Meta-upgrade Shop Modal (N-206) -->
+  <div id="shop-modal" class="hidden">
+    <div class="modal-card" style="max-width:420px;text-align:left">
+      <h2 style="margin-bottom:6px;text-align:center">🟣 Upgrade Permanen</h2>
+      <div style="text-align:center;font-size:14px;color:#c084fc;margin-bottom:12px">Koin ungu: <b id="shop-purple">0</b></div>
+      <div id="shop-list" style="display:flex;flex-direction:column;gap:8px;font-size:13px"></div>
+      <button id="btn-close-shop" class="action-btn" style="width:100%;margin-top:12px">Tutup</button>
     </div>
   </div>
 

@@ -227,6 +227,11 @@ const skillSpeedLabel = document.getElementById('skill-speed-label');
 const skillHpLabel = document.getElementById('skill-hp-label');
 const choiceModal = document.getElementById('choice-modal');
 const choiceCards = document.getElementById('choice-cards');
+const shopModal = document.getElementById('shop-modal');
+const shopPurple = document.getElementById('shop-purple');
+const shopList = document.getElementById('shop-list');
+const btnOpenShop = document.getElementById('btn-open-shop');
+const btnCloseShop = document.getElementById('btn-close-shop');
 
 // ===== Tooltip statistik (hover item sidebar) =====
 function bindTooltips() {
@@ -1245,6 +1250,38 @@ btnCloseSkill.addEventListener('click', () => skillModal.classList.add('hidden')
 btnSkillDmg.addEventListener('click', () => { heroSystem.learnSkill('dmgUp'); refreshSkillModal(); updateHUD(); });
 btnSkillSpeed.addEventListener('click', () => { heroSystem.learnSkill('speedUp'); refreshSkillModal(); updateHUD(); });
 btnSkillHp.addEventListener('click', () => { heroSystem.learnSkill('hpUp'); refreshSkillModal(); updateHUD(); });
+
+// ===== Meta-upgrade Shop (N-206) =====
+function renderShop() {
+  const m = loadMeta();
+  shopPurple.textContent = m.purple;
+  shopList.innerHTML = '';
+  Object.entries(META_UPGRADES).forEach(([key, cfg]) => {
+    const lvl = m.upgrades[key] || 0;
+    const maxed = lvl >= cfg.max;
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;background:rgba(30,41,59,.6);padding:8px 10px;border-radius:10px';
+    row.innerHTML = `<div><div style="font-weight:700">${cfg.name}</div><div style="font-size:11px;color:#94a3b8">${cfg.desc}</div><div style="font-size:11px;color:#c084fc">Lv ${lvl}/${cfg.max}</div></div>` +
+      (maxed ? '<span style="color:#4ade80;font-weight:700">MAX</span>'
+        : `<button class="priority-btn" style="white-space:nowrap">${cfg.cost} 🟣</button>`);
+    if (!maxed) {
+      row.querySelector('button').onclick = () => {
+        if (m.purple >= cfg.cost) {
+          m.purple -= cfg.cost;
+          m.upgrades[key] = lvl + 1;
+          saveMeta(m);
+          sfx.upgrade();
+          renderShop();
+        } else {
+          eventBanner.textContent = 'Koin ungu belum cukup!';
+        }
+      };
+    }
+    shopList.appendChild(row);
+  });
+}
+btnOpenShop.addEventListener('click', () => { renderShop(); shopModal.classList.remove('hidden'); });
+btnCloseShop.addEventListener('click', () => shopModal.classList.add('hidden'));
 
 // ===== Choice Card (pilih boost antar-wave) =====
 const CHOICE_POOL = [
