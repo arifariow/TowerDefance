@@ -185,6 +185,8 @@ const state = {
   campaignMission: null,
   missionProgress: 0,
   missionTarget: 0,
+  // Daily challenge (N-182)
+  daily: null,
 };
 
 // DOM Elements
@@ -492,7 +494,27 @@ function applyMetaToRun() {
   }
 }
 
-// ===== Campaign multi-misi (N-181) =====
+// ===== Daily Challenge (N-182) =====
+const DAILY_POOL = [
+  { id: 'goldrush', name: 'Gold Rush', desc: 'Income +50% run ini', apply: () => { state.daily.income = true; }, target: 8 },
+  { id: 'swarm', name: 'Swarm', desc: 'Wave punya +50% zombie, tapi reward +50%', apply: () => { state.daily.swarm = true; }, target: 8 },
+  { id: 'frail', name: 'Frail Core', desc: 'Core -200 HP awal, tapi koin ungu double di misi', apply: () => { state.maxCoreHp = Math.max(300, state.maxCoreHp - 200); state.coreHp = Math.min(state.coreHp, state.maxCoreHp); }, target: 8 },
+];
+function getTodayKey() { return new Date().toISOString().slice(0, 10); }
+function getDaily() {
+  const m = loadMeta();
+  if (m.dailyDate === getTodayKey() && m.daily) return m.daily;
+  const d = DAILY_POOL[Math.floor(Math.random() * DAILY_POOL.length)];
+  m.daily = d;
+  m.dailyDate = getTodayKey();
+  saveMeta(m);
+  return d;
+}
+function applyDaily() {
+  state.daily = getDaily();
+  if (state.daily.apply) state.daily.apply();
+}
+
 const CAMPAIGN = [
   { id: 1, name: 'Pos Depan', obj: 'survive', target: 5, desc: 'Bertahan 5 wave', reward: 5, gold: 80 },
   { id: 2, name: 'Dinding Baja', obj: 'walls', target: 12, desc: 'Bangun 12 segmen tembok', reward: 6, gold: 100 },
@@ -609,7 +631,7 @@ function updateHUD() {
   coreHpText.textContent = `${Math.max(0, Math.ceil(state.coreHp))}/${state.maxCoreHp}`;
   const coreCost = Math.round(80 * Math.pow(1.45, state.coreLevel - 1));
   btnUpgCore.textContent = `Core + ($${coreCost})`;
-  waveEl.textContent = `Wave ${state.wave} / 99999` + (state.mode === 'survive' ? ' · Survive' : '') + (waveTheme(state.wave) ? ' ' + waveTheme(state.wave) : '');
+  waveEl.textContent = `Wave ${state.wave} / 99999` + (state.mode === 'survive' ? ' · Survive' : state.mode === 'bossrush' ? ' · Boss Rush' : '') + (waveTheme(state.wave) ? ' ' + waveTheme(state.wave) : '');
   if (killEl) killEl.textContent = `☠ ${state.kills}`;
   const dpEl = document.getElementById('dayphase');
   if (dpEl) {
@@ -685,9 +707,20 @@ document.querySelectorAll('.tool-btn').forEach((btn) => {
 function startNextWave() {
   const df = DIFFICULTY[difficulty];
   zombieSystem.startWave(state.wave, difficulty, { hpMult: df.enemyHpMult, dmgMult: df.enemyDmgMult });
+  // Daily swarm: +50% zombie & +50% reward
+  if (state.daily && state.daily.swarm) {
+    for (let i = 0; i < Math.floor(zombieSystem.spawnQueue.length * 0.5); i++) {
+      zombieSystem.spawnQueue.push('normal');
+    }
+  }
   // Tema wave: modifikasi komposisi
   const w = state.wave;
-  if (w % 20 === 0) { for (let i = 0; i < 2; i++) zombieSystem.spawnQueue.push('boss'); }
+  if (state.mode === 'bossrush') {
+    // Boss Rush: setiap wave = boss + sedikit minion
+    zombieSystem.spawnQueue = [];
+    zombieSystem.spawnQueue.push('boss');
+    for (let i = 0; i < 2 + Math.min(4, w); i++) zombieSystem.spawnQueue.push('runner');
+  } else if (w % 20 === 0) { for (let i = 0; i < 2; i++) zombieSystem.spawnQueue.push('boss'); }
   else if (w % 10 === 0) { for (let i = 0; i < 4; i++) zombieSystem.spawnQueue.push('brute'); }
   else if (w % 7 === 0) { for (let i = 0; i < 6; i++) zombieSystem.spawnQueue.push('runner'); }
   else if (w % 5 === 0) { zombieSystem.spawnQueue.push('boss'); }
@@ -870,6 +903,7 @@ document.querySelectorAll('.weapon-btn[data-heroclass]').forEach((btn) => {
 document.getElementById('btn-play-lobby').addEventListener('click', () => {
   lobbyModal.classList.add('hidden');
   state.gold = DIFFICULTY[difficulty].startGold;
+  applyDaily();
   applyMetaToRun();
   zombieSystem.roadCount = { forest: 5, desert: 4, snow: 6 }[theme] || 5;
   sfx.startAmbient();
@@ -886,6 +920,12 @@ document.getElementById('btn-play-lobby').addEventListener('click', () => {
     el.textContent = st.bestWave > 0
       ? `🏆 Rekor: Wave ${st.bestWave} · ${st.totalKills} kills · ${st.bestGold} gold`
       : 'Belum ada rekor. Menangkan wave pertamamu!';
+  }
+  // Daily challenge display
+  const dailyEl = document.getElementById('lobby-daily');
+  if (dailyEl) {
+    const d = getDaily();
+    dailyEl.textContent = `Daily: ${d.name} — ${d.desc}`;
   }
 })();
 
@@ -1761,7 +1801,7 @@ function animate(now) {
       const solarMult = 1 - nightFactor * 0.75;
       const batteryMult = 1 - nightFactor * 0.25;
       let inc = (state.incomePerSec - (solarIncome + batteryIncome)) + solarIncome * solarMult + batteryIncome * batteryMult;
-      inc *= (biomeBonus.incomeMult || 1) * (state.choiceBuff.income ? 1.5 : 1);
+      inc *= (biomeBonus.incomeMult || 1) * (state.choiceBuff.income ? 1.5 : 1) * (state.daily && state.daily.income ? 1.5 : 1);
       if (buffs.incomeHalf) inc *= 0.5;
       state.gold += inc;
       incomeAccum -= 1.0;
@@ -1946,6 +1986,16 @@ function resetBuildingColorOrigins() {
     }
 
     checkAchievements();
+
+    // Daily challenge reward (N-182): hadiah ungu saat mencapai wave target
+    if (state.daily && !state.daily.rewarded && state.wave >= state.daily.target && !state.isGameOver) {
+      state.daily.rewarded = true;
+      const meta = loadMeta();
+      meta.purple += 6;
+      saveMeta(meta);
+      eventBanner.textContent = 'Daily Challenge selesai! +6 🟣';
+      sfx.heroLevelUp();
+    }
 
     // Cek penyelesaian misi campaign
     if (state.campaignMission && !state.isGameOver && getCamProgress() >= state.campaignMission.target) {
