@@ -163,6 +163,12 @@ export class ZombieSystem {
 
     this.scene.add(group);
 
+    // Spawn-in effect: burst kecil + animasi scale-up
+    if (this.effectsSystem) {
+      this.effectsSystem.spawnBurst(group.position, cfg.color, 4, 3);
+    }
+    group.scale.setScalar(0.3);
+
     const scaleHp = this.currentWaveScale || 1;
     const maxHp = Math.round(cfg.hp * scaleHp);
     // Elite affix (N-200): unlock gel bertahap, pilih acak
@@ -200,6 +206,7 @@ export class ZombieSystem {
       attackCooldown: 0,
       rangeCooldown: 0,
       bobPhase: Math.random() * Math.PI * 2,
+      scale: cfg.scale,
       group,
       bodyMat,
       headMat,
@@ -216,7 +223,8 @@ export class ZombieSystem {
       bossSummonTimer: 0, // timer summon minion
       bossSlamT: 0,      // telegraph slam
       _bossHad: false,
-      _hitFlash: 0
+      _hitFlash: 0,
+      _spawnScaleT: 0.3
     });
     this.applyAffixVisual(this.zombies[this.zombies.length - 1]);
   }
@@ -360,6 +368,14 @@ export class ZombieSystem {
         z._hitFlash -= dt;
         z.bodyMat.emissive.setHex(0xffffff);
         if (z._hitFlash <= 0) z.bodyMat.emissive.setHex(0x000000);
+      }
+
+      // Spawn-in scale-up
+      if (z._spawnScaleT > 0) {
+        z._spawnScaleT -= dt;
+        const p = 1 - Math.max(0, z._spawnScaleT) / 0.3;
+        z.group.scale.setScalar(0.3 + p * 0.7);
+        if (z._spawnScaleT <= 0) z.group.scale.setScalar(z.scale || 1);
       }
 
       // ===== Boss unique skills (A-003) =====

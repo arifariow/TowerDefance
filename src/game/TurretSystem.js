@@ -552,6 +552,14 @@ export class TurretSystem {
           }
           t.cooldown = t.fireRate / Math.max(0.1, fireRateMult);
           t.recoil = 1.0;
+          // Muzzle flash kecil (turret menembak)
+          if (this.effectsSystem) {
+            this.effectsSystem.spawnBurst(
+              t.group.position.clone().add(new THREE.Vector3(0, 0.85, 0)),
+              t.type === 'frost' ? 0x7dd3fc : t.type === 'laser' ? 0xe879f9 : 0xfef08a,
+              3, 4
+            );
+          }
         }
       }
     }

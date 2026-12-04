@@ -7,10 +7,10 @@ const stroke = (c) => `stroke="${c}"`;
 const fillish = (c) => `fill="${c}" fill-opacity="0.22"`;
 
 export const ICONS = {
-  farm: `<svg ${S} ${stroke('#65a30d')} ${fillish('#65a30d')}><path d="M4 20v-9l8-6 8 6v9"/><path d="M4 15h16M12 5v15M12 10l2-1M12 14l2-1"/></svg>`,
-  house: `<svg ${S} ${stroke('#d97706')} ${fillish('#d97706')}><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><rect x="10" y="14" width="4" height="6"/></svg>`,
-  shop: `<svg ${S} ${stroke('#0284c7')} ${fillish('#0284c7')}><path d="M4 7l1-3h14l1 3"/><rect x="4" y="7" width="16" height="13"/><path d="M9 7v2a3 3 0 006 0V7M4 12h16"/></svg>`,
-  bank: `<svg ${S} ${stroke('#10b981')} ${fillish('#10b981')}><path d="M3 9l9-5 9 5"/><path d="M4 9v9M20 9v9M3 20h18"/><rect x="7" y="12" width="2.5" height="4"/><rect x="11" y="12" width="2.5" height="4"/><rect x="15" y="12" width="2.5" height="4"/></svg>`,
+  farm: `<svg ${S} ${stroke('#65a30d')} ${fillish('#65a30d')}><ellipse cx="12" cy="18" rx="8" ry="2.5" fill="#000" fill-opacity="0.2" stroke="none"/><rect x="4" y="8" width="16" height="9" rx="1.5"/><path d="M4 13h16M7 8v3l2-1 2 1V8M13 8v3l2-1 2 1V8"/><path d="M10 17v3M14 17v3"/></svg>`,
+  house: `<svg ${S} ${stroke('#d97706')} ${fillish('#d97706')}><ellipse cx="12" cy="18.5" rx="8" ry="2" fill="#000" fill-opacity="0.2" stroke="none"/><path d="M3 11l9-8 9 8"/><path d="M5 10v9h14v-9"/><rect x="9.5" y="14" width="5" height="5" rx="0.8"/><path d="M9.5 14h5"/></svg>`,
+  shop: `<svg ${S} ${stroke('#0284c7')} ${fillish('#0284c7')}><ellipse cx="12" cy="18.5" rx="8" ry="2" fill="#000" fill-opacity="0.2" stroke="none"/><path d="M4 7l1-3h14l1 3"/><rect x="4" y="7" width="16" height="10" rx="1"/><path d="M9 7v2a3 3 0 006 0V7M4 11.5h16"/></svg>`,
+  bank: `<svg ${S} ${stroke('#10b981')} ${fillish('#10b981')}><ellipse cx="12" cy="18.5" rx="9" ry="2" fill="#000" fill-opacity="0.2" stroke="none"/><path d="M3 9l9-5 9 5"/><path d="M4 9v8.5M20 9v8.5M3 20h18"/><rect x="7" y="11.5" width="2.5" height="4.5"/><rect x="10.75" y="11.5" width="2.5" height="4.5"/><rect x="14.5" y="11.5" width="2.5" height="4.5"/></svg>`,
   wall: `<svg ${S} ${stroke('#94a3b8')} ${fillish('#94a3b8')}><rect x="3" y="6" width="18" height="13" rx="1.5"/><path d="M3 12h18M9 6v13M15 6v13"/><path d="M9 12h6"/></svg>`,
   mg: `<svg ${S} ${stroke('#f59e0b')} ${fillish('#f59e0b')}><rect x="3" y="9" width="11" height="6" rx="1"/><path d="M14 11h7M14 14h7"/><path d="M6 15l-1 4M11 15l1 4"/><circle cx="17.5" cy="12.5" r="0.8"/></svg>`,
   cannon: `<svg ${S} ${stroke('#ef4444')} ${fillish('#ef4444')}><circle cx="8" cy="14" r="4.2"/><path d="M10 12l9-6 2.5 3-9 6"/><path d="M4 18h9M4 20h7"/></svg>`,
