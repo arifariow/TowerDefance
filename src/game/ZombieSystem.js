@@ -61,6 +61,32 @@ export class ZombieSystem {
     this.spawnTimer = 0.2;
   }
 
+  /**
+   * Prediksi komposisi wave TANPA spawn (untuk preview HUD).
+   * Mengembalikan { count, types: {type: n}, boss }.
+   */
+  getWavePreview(waveNum, difficulty = 'normal') {
+    const w = Math.min(99999, Math.max(1, waveNum));
+    const count = Math.min(110, 8 + w * 4);
+    const types = {};
+    for (let i = 0; i < count; i++) {
+      let type = 'normal';
+      if (w >= 2 && i % 4 === 0) type = 'runner';
+      if (w >= 3 && i % 7 === 0) type = 'brute';
+      if (w >= 4 && i % 6 === 0) type = 'spitter';
+      if (w >= 5 && i % 9 === 0) type = 'exploder';
+      if (w >= 2 && i % 11 === 0) type = 'crawler';
+      if (w >= 3 && i % 13 === 0) type = 'leaper';
+      if (w >= 4 && i % 15 === 0) type = 'acid';
+      if (w >= 6 && i % 17 === 0) type = 'ghost';
+      if (w >= 7 && i % 14 === 0) type = 'shaman';
+      if (w >= 8 && i % 19 === 0) type = 'tank';
+      if (w >= 5 && i % 12 === 0) type = 'flyer';
+      types[type] = (types[type] || 0) + 1;
+    }
+    return { count, types, boss: w % 5 === 0 };
+  }
+
   spawnZombie(typeKey) {
     const cfg = ZOMBIE_TYPES[typeKey] || ZOMBIE_TYPES.normal;
     // Spawn sepanjang jalan sesuai jumlah jalur map (default 5)

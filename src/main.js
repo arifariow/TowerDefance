@@ -177,6 +177,8 @@ const state = {
   mode: 'campaign',   // 'campaign' | 'survive'
   heroClass: 'rifleman',
   lastSurviveBonus: 0, // cegah bonus survive berulang tiap frame
+  choiceActive: false,  // kartu pilihan antar-wave
+  choiceBuff: {},       // buff aktif dari pilihan
 };
 
 // DOM Elements
@@ -222,6 +224,8 @@ const btnCloseSkill = document.getElementById('btn-close-skill');
 const skillDmgLabel = document.getElementById('skill-dmg-label');
 const skillSpeedLabel = document.getElementById('skill-speed-label');
 const skillHpLabel = document.getElementById('skill-hp-label');
+const choiceModal = document.getElementById('choice-modal');
+const choiceCards = document.getElementById('choice-cards');
 
 // ===== Tooltip statistik (hover item sidebar) =====
 function bindTooltips() {
@@ -477,6 +481,13 @@ function updateHUD() {
   if (biomeEl) biomeEl.textContent = biomeBonus.label || '';
   btnNextWave.disabled = state.waveActive || state.isGameOver;
   btnNextWave.textContent = state.waveActive ? 'Fighting...' : 'Start';
+  if (btnNextWave && !state.waveActive && !state.isGameOver) {
+    // Preview komposisi wave berikutnya di tooltip
+    const prev = zombieSystem.getWavePreview(state.wave, difficulty);
+    const parts = Object.entries(prev.types).slice(0, 4).map(([t, n]) => `${t} x${n}`);
+    if (prev.boss) parts.push('BOSS');
+    btnNextWave.title = `Wave ${state.wave}: ${parts.join(', ') || 'Zombie'} (${prev.count})`;
+  }
 
   // Hero HP + level
   if (heroHpWrap && heroSystem) {
@@ -1053,6 +1064,9 @@ document.getElementById('btn-restart').addEventListener('click', () => {
   heroSystem.overdriveT = 0;
   heroSystem.setClass(state.heroClass || 'rifleman');
   ultTickAccum = 0;
+  state.choiceActive = false;
+  state.choiceBuff = {};
+  choiceModal.classList.add('hidden');
   btnSpeed.textContent = 'x1';
   btnSpeed.style.background = '';
   btnPause.style.background = '';
@@ -1185,6 +1199,44 @@ btnCloseSkill.addEventListener('click', () => skillModal.classList.add('hidden')
 btnSkillDmg.addEventListener('click', () => { heroSystem.learnSkill('dmgUp'); refreshSkillModal(); updateHUD(); });
 btnSkillSpeed.addEventListener('click', () => { heroSystem.learnSkill('speedUp'); refreshSkillModal(); updateHUD(); });
 btnSkillHp.addEventListener('click', () => { heroSystem.learnSkill('hpUp'); refreshSkillModal(); updateHUD(); });
+
+// ===== Choice Card (pilih boost antar-wave) =====
+const CHOICE_POOL = [
+  { id: 'turretFR', icon: 'laser', title: 'Turret Fire Rate', desc: '+25% kecepatan tembak semua turret', color: '#38bdf8', apply: () => { state.choiceBuff.turretFR = true; } },
+  { id: 'turretDMG', icon: 'cannon', title: 'Turret Damage', desc: '+30% damage semua turret', color: '#ef4444', apply: () => { state.choiceBuff.turretDMG = true; } },
+  { id: 'income', icon: 'gold', title: 'Income Surge', desc: '+50% income pasif', color: '#fbbf24', apply: () => { state.choiceBuff.income = true; } },
+  { id: 'heroDMG', icon: 'war', title: 'Hero Damage', desc: '+40% damage hero', color: '#4ade80', apply: () => { state.choiceBuff.heroDMG = true; } },
+  { id: 'heroHP', icon: 'hero', title: 'Hero Vitality', desc: '+60 max HP hero & sembuhkan', color: '#34d399', apply: () => { heroSystem.maxHp += 60; heroSystem.hp = Math.min(heroSystem.maxHp, heroSystem.hp + 60); } },
+  { id: 'coreHP', icon: 'core', title: 'Core Shield', desc: '+200 HP inti', color: '#38bdf8', apply: () => { state.maxCoreHp += 200; state.coreHp = Math.min(state.maxCoreHp, state.coreHp + 200); } },
+  { id: 'freeze', icon: 'frost', title: 'Freeze Wave', desc: 'Perlambat semua zombie 5s', color: '#7dd3fc', apply: () => { for (const z of zombieSystem.zombies) zombieSystem.applySlow(z, 5); } },
+  { id: 'gold', icon: 'gold', title: 'Gold Windfall', desc: '+150 gold sekarang', color: '#fde047', apply: () => { earnGold(150); } },
+];
+function spawnChoice() {
+  // pilih 3 acak berbeda
+  const shuffled = [...CHOICE_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
+  state.choiceActive = true;
+  choiceCards.innerHTML = '';
+  shuffled.forEach((c) => {
+    const card = document.createElement('div');
+    card.style.cssText = 'flex:1;min-width:110px;max-width:130px;cursor:pointer;background:rgba(30,41,59,.8);border:2px solid '+c.color+';border-radius:14px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:8px;transition:transform .15s';
+    card.onmouseenter = () => { card.style.transform = 'scale(1.05)'; };
+    card.onmouseleave = () => { card.style.transform = 'scale(1)'; };
+    card.innerHTML = `<div style="font-size:26px">${ICONS[c.icon] || ''}</div>` +
+      `<div style="font-weight:800;font-size:13px;color:${c.color}">${c.title}</div>` +
+      `<div style="font-size:11px;color:#cbd5e1">${c.desc}</div>`;
+    card.onclick = () => {
+      c.apply();
+      state.choiceBuff[c.id] = true;
+      state.choiceActive = false;
+      choiceModal.classList.add('hidden');
+      eventBanner.textContent = `Boost: ${c.title}`;
+      sfx.eventGood();
+      updateHUD();
+    };
+    choiceCards.appendChild(card);
+  });
+  choiceModal.classList.remove('hidden');
+}
 
 // War: penanda monster (merah). Defense: HP menara/barrier/base (hijau). Resource: income per bangunan (emas).
 // Implementasi: sprites 3D (Sprite) dengan teks canvas, di-update sesuai POV aktif.
@@ -1428,13 +1480,14 @@ function animate(now) {
   }
 
   const buffs = eventSystem.activeBuffs;
+  const choiceB = state.choiceBuff;
   const turretOpts = {
-    fireRateMult: eventSystem.getBuff('turretFireRate') ? 1.35 : 1,
-    dmgMult: (eventSystem.getBuff('turretDmg') ? 1.4 : 1) * weatherSystem.getTurretDmgBonus() * (biomeBonus.fireDmgMult || 1)
+    fireRateMult: (eventSystem.getBuff('turretFireRate') ? 1.35 : 1) * (choiceB.turretFR ? 1.25 : 1),
+    dmgMult: (eventSystem.getBuff('turretDmg') ? 1.4 : 1) * weatherSystem.getTurretDmgBonus() * (biomeBonus.fireDmgMult || 1) * (choiceB.turretDMG ? 1.3 : 1)
   };
   const heroOpts = {
-    fireRateMult: (eventSystem.getBuff('heroFury') ? 1.4 : 1) * (heroSystem.ultActive ? 1.8 : 1) * (heroSystem.overdriveT > 0 ? 2.2 : 1),
-    dmgMult: (eventSystem.getBuff('heroFury') ? 1.3 : 1) * (heroSystem.ultActive ? 1.5 : 1) * heroSystem.getDmgMult() * (heroSystem.overdriveT > 0 ? 1.4 : 1),
+    fireRateMult: (eventSystem.getBuff('heroFury') ? 1.4 : 1) * (heroSystem.ultActive ? 1.8 : 1) * (heroSystem.overdriveT > 0 ? 2.2 : 1) * (choiceB.heroDMG ? 1 : 1),
+    dmgMult: (eventSystem.getBuff('heroFury') ? 1.3 : 1) * (heroSystem.ultActive ? 1.5 : 1) * heroSystem.getDmgMult() * (heroSystem.overdriveT > 0 ? 1.4 : 1) * (choiceB.heroDMG ? 1.4 : 1),
     // Ultimate: AoE damage di sekitar hero selama Rage aktif
     onUltTick: (dt) => {
       const ULT_RADIUS = 6.5;
@@ -1468,7 +1521,7 @@ function animate(now) {
     // Passive income from Resource Core
     incomeAccum += dt;
     if (incomeAccum >= 1.0) {
-      let inc = state.incomePerSec * (biomeBonus.incomeMult || 1);
+      let inc = state.incomePerSec * (biomeBonus.incomeMult || 1) * (state.choiceBuff.income ? 1.5 : 1);
       if (buffs.incomeHalf) inc *= 0.5;
       state.gold += inc;
       incomeAccum -= 1.0;
@@ -1633,6 +1686,11 @@ function resetBuildingColorOrigins() {
       state.incomePerSec += 2;
       state.gold += 40;
       state.goldEarned += 40;
+      // Kartu pilihan tiap beberapa wave (anti-bosan): pilih 1 dari 3 boost
+      if (state.wave % 3 === 0 && !state.isGameOver) {
+        spawnChoice();
+        if (state.autoWave) state.autoWave = false; // pause auto selama memilih
+      }
       if (state.autoWave) {
         state.waveActive = true;
         const df = DIFFICULTY[difficulty];
