@@ -136,6 +136,11 @@ export class HeroSystem {
     grip.position.set(0.42, 1.02, 0.3);
 
     this.group.add(torso, padL, padR, armL, armR, legL, legR, head, eyeL, eyeR, brow, helmet, crest, belt, this.weaponMesh, muzzle, grip);
+    // referensi untuk animasi jalan
+    this.legL = legL;
+    this.legR = legR;
+    this.armL = armL;
+    this.armR = armR;
 
     // Hero Vision & Auto-Aim Range Ring (Dota-style)
     this.visionRing = new THREE.Mesh(
@@ -402,6 +407,10 @@ export class HeroSystem {
         this.group.rotation.y = Math.atan2(toTarget.x, toTarget.z);
         this.bobPhase += dt * 14;
         this.group.position.y = Math.abs(Math.sin(this.bobPhase)) * 0.15;
+        // Animasi jalan: kaki & lengan mengayun
+        const swing = Math.sin(this.bobPhase);
+        if (this.legL) { this.legL.rotation.x = swing * 0.5; this.legR.rotation.x = -swing * 0.5; }
+        if (this.armL) { this.armL.rotation.x = -swing * 0.4; this.armR.rotation.x = swing * 0.4; }
       }
     } else {
       this.group.position.y = 0;
