@@ -150,6 +150,19 @@ export class TurretSystem {
     base.position.y = 0.3;
     base.castShadow = true;
     group.add(base);
+    // Detail base: plat dasar + indikator lampu
+    const plinth = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 1.0, 0.12, 14),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 })
+    );
+    plinth.position.y = 0.06;
+    group.add(plinth);
+    const indicator = new THREE.Mesh(
+      new THREE.SphereGeometry(0.05, 6, 6),
+      new THREE.MeshBasicMaterial({ color: 0x4ade80 })
+    );
+    indicator.position.set(0.4, 0.34, 0.4);
+    group.add(indicator);
 
     const head = new THREE.Group();
     head.position.y = 0.85;
@@ -161,6 +174,13 @@ export class TurretSystem {
     body.scale.set(1, 0.75, 1);
     body.castShadow = true;
     head.add(body);
+    // Kubah atas (detail)
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.5 })
+    );
+    cap.position.y = 0.42;
+    head.add(cap);
 
     let spinner = null;
     let mineBlink = null;
