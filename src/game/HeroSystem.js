@@ -11,7 +11,8 @@ export const HERO_WEAPONS = {
 // Kelas hero (N-190): default Rifleman, opsi Tank
 export const HERO_CLASSES = {
   rifleman: { name: 'Rifleman', hp: 100, speed: 7.5, color: 0x2563eb, kb: 0 },
-  tank: { name: 'Tank', hp: 220, speed: 5.2, color: 0x475569, kb: 3.5 }
+  tank: { name: 'Tank', hp: 220, speed: 5.2, color: 0x475569, kb: 3.5 },
+  mage: { name: 'Mage', hp: 85, speed: 7.0, color: 0x7c3aed, kb: 0, mage: true }
 };
 
 /**
@@ -390,9 +391,11 @@ export class HeroSystem {
 
       if (this.cooldown <= 0) {
         for (let p = 0; p < cfg.pellets; p++) {
+          const isMage = HERO_CLASSES[this.heroClass].mage;
+          const effAoe = isMage ? 2.6 : cfg.aoe;
           const mesh = new THREE.Mesh(
-            new THREE.SphereGeometry(cfg.aoe > 0 ? 0.22 : 0.12, 6, 6),
-            new THREE.MeshBasicMaterial({ color: cfg.color })
+            new THREE.SphereGeometry(effAoe > 0 ? 0.22 : 0.12, 6, 6),
+            new THREE.MeshBasicMaterial({ color: isMage ? 0x7c3aed : cfg.color })
           );
           mesh.position.copy(this.group.position).add(new THREE.Vector3(0, 1.1, 0));
           this.scene.add(mesh);
@@ -400,9 +403,9 @@ export class HeroSystem {
             mesh,
             target: nearest,
             speed: 26,
-            dmg: Math.round(cfg.dmg * dmgMult),
-            aoe: cfg.aoe,
-            color: cfg.color,
+            dmg: Math.round(cfg.dmg * dmgMult * (isMage ? 0.8 : 1)),
+            aoe: effAoe,
+            color: isMage ? 0x7c3aed : cfg.color,
             kb: HERO_CLASSES[this.heroClass].kb || 0
           });
         }

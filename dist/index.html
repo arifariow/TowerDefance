@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Wall Defense — Semi-3D Zombie Survival</title>
-  <script type="module" crossorigin src="/assets/index-ZHJowLY1.js"></script>
+  <script type="module" crossorigin src="/assets/index-k48s8Kgh.js"></script>
   <link rel="modulepreload" crossorigin href="/assets/vendor-JuD_Ws2I.js">
   <link rel="stylesheet" crossorigin href="/assets/index-Bj8A7-Rv.css">
 </head>
@@ -34,6 +34,7 @@
     <div class="stat-pill wave-pill">
       <span class="svg-slot" data-icon="wave"></span>
       <span id="wave-display">Wave 1 / 99999</span>
+      <span id="mission-obj" class="sub-stat" style="display:none;color:#4ade80"></span>
       <span id="kill-display" class="sub-stat" title="Total Zombie Dibunuh">☠ 0</span>
       <span id="dayphase" class="sub-stat" title="Waktu / Day-Night">☀</span>
       <span id="biome-tag" class="sub-stat" title="Bonus Biome">Hutan</span>
@@ -261,12 +262,17 @@
           <button class="weapon-btn" data-mode="survive">💀 Survive</button>
         </div>
       </div>
+      <div class="lobby-section" id="campaign-select-wrap" style="display:none">
+        <div class="lobby-section-title">Pilih Misi</div>
+        <div id="campaign-list" style="display:flex;flex-direction:column;gap:6px;max-height:180px;overflow-y:auto"></div>
+      </div>
 
       <div class="lobby-section">
         <div class="lobby-section-title">Kelas Hero</div>
         <div style="display:flex;gap:6px;justify-content:center">
           <button class="weapon-btn active" data-heroclass="rifleman">🔫 Rifleman</button>
           <button class="weapon-btn" data-heroclass="tank">🛡 Tank</button>
+          <button class="weapon-btn" data-heroclass="mage">🔮 Mage</button>
         </div>
       </div>
 

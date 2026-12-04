@@ -181,6 +181,10 @@ const state = {
   choiceActive: false,  // kartu pilihan antar-wave
   choiceBuff: {},       // buff aktif dari pilihan
   metaBonus: { startGold: 0, globalDmg: 0, startHp: 0, armor: 0 },
+  // Campaign (N-181)
+  campaignMission: null,
+  missionProgress: 0,
+  missionTarget: 0,
 };
 
 // DOM Elements
@@ -235,6 +239,9 @@ const shopPurple = document.getElementById('shop-purple');
 const shopList = document.getElementById('shop-list');
 const btnOpenShop = document.getElementById('btn-open-shop');
 const btnCloseShop = document.getElementById('btn-close-shop');
+const camWrap = document.getElementById('campaign-select-wrap');
+const camList = document.getElementById('campaign-list');
+const missionObjEl = document.getElementById('mission-obj');
 
 // ===== Tooltip statistik (hover item sidebar) =====
 function bindTooltips() {
@@ -475,6 +482,65 @@ function applyMetaToRun() {
   state.coreHp = Math.min(state.maxCoreHp, state.coreHp + state.metaBonus.startHp);
 }
 
+// ===== Campaign multi-misi (N-181) =====
+const CAMPAIGN = [
+  { id: 1, name: 'Pos Depan', obj: 'survive', target: 5, desc: 'Bertahan 5 wave', reward: 5, gold: 80 },
+  { id: 2, name: 'Dinding Baja', obj: 'walls', target: 12, desc: 'Bangun 12 segmen tembok', reward: 6, gold: 100 },
+  { id: 3, name: 'Energi Baru', obj: 'energy', target: 4, desc: 'Bangun 4 bangunan energi (solar/generator/battery)', reward: 8, gold: 120 },
+  { id: 4, name: 'Pemburu', obj: 'kills', target: 80, desc: 'Bunuh 80 zombie', reward: 8, gold: 120 },
+  { id: 5, name: 'Benteng', obj: 'turrets', target: 8, desc: 'Pasang 8 turret', reward: 10, gold: 150 },
+  { id: 6, name: 'Badai', obj: 'survive', target: 10, desc: 'Bertahan 10 wave', reward: 12, gold: 180 },
+  { id: 7, name: 'Full Metal', obj: 'walls', target: 20, desc: 'Bangun 20 segmen tembok', reward: 14, gold: 200 },
+  { id: 8, name: 'Mesin Perang', obj: 'turrets', target: 12, desc: 'Pasang 12 turret', reward: 16, gold: 220 },
+  { id: 9, name: 'Pembersih', obj: 'kills', target: 200, desc: 'Bunuh 200 zombie', reward: 18, gold: 250 },
+  { id: 10, name: 'Kota Terakhir', obj: 'survive', target: 15, desc: 'Bertahan 15 wave', reward: 25, gold: 350 },
+];
+function getCamProgress() {
+  const m = state.campaignMission;
+  if (!m) return 0;
+  switch (m.obj) {
+    case 'survive': return state.wave - 1;
+    case 'kills': return state.kills;
+    case 'walls': return wallSystem.segments.length;
+    case 'turrets': return turretSystem.turrets.length;
+    case 'energy': return economySystem.buildings.filter((b) => ['solar','generator','battery'].includes(b.kind)).length;
+    default: return 0;
+  }
+}
+function updateMissionUI() {
+  if (!missionObjEl) return;
+  const m = state.campaignMission;
+  if (!m) { missionObjEl.style.display = 'none'; return; }
+  missionObjEl.style.display = '';
+  const prog = Math.min(m.target, getCamProgress());
+  missionObjEl.textContent = `${m.name}: ${prog}/${m.target}`;
+}
+function renderCampaignList() {
+  const meta = loadMeta();
+  const unlocked = meta.campaignUnlocked || 1;
+  camList.innerHTML = '';
+  CAMPAIGN.forEach((m) => {
+    const locked = m.id > unlocked;
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:10px;background:rgba(30,41,59,.7);border:1px solid ' + (locked ? 'rgba(148,163,184,.3)' : 'rgba(74,222,128,.4)');
+    row.innerHTML = `<div><div style="font-weight:700">${m.id}. ${m.name}</div><div style="font-size:11px;color:#94a3b8">${m.desc}</div></div>` +
+      (locked ? '<span style="color:#64748b">🔒</span>'
+        : `<button class="priority-btn">Pilih</button>`);
+    if (!locked) {
+      row.querySelector('button').onclick = () => {
+        state.campaignMission = m;
+        state.missionProgress = 0;
+        state.missionTarget = m.target;
+        sfx.uiClick();
+        renderCampaignList();
+        updateMissionUI();
+      };
+    }
+    camList.appendChild(row);
+  });
+}
+
+
 // ---- Achievements ----
 const ACHIEVEMENTS = {
   first_wave: { id: 'first_wave', name: 'Langkah Pertama', desc: 'Selesaikan wave 1', icon: 'wave', check: () => state.wave >= 2 },
@@ -544,6 +610,7 @@ function updateHUD() {
   }
   const biomeEl = document.getElementById('biome-tag');
   if (biomeEl) biomeEl.textContent = biomeBonus.label || '';
+  updateMissionUI();
   btnNextWave.disabled = state.waveActive || state.isGameOver;
   btnNextWave.textContent = state.waveActive ? 'Fighting...' : 'Start';
   if (btnNextWave && !state.waveActive && !state.isGameOver) {
@@ -768,6 +835,15 @@ document.querySelectorAll('.weapon-btn[data-mode]').forEach((btn) => {
     document.querySelectorAll('.weapon-btn[data-mode]').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     state.mode = btn.dataset.mode;
+    if (state.mode === 'campaign') {
+      camWrap.style.display = '';
+      renderCampaignList();
+      updateMissionUI();
+    } else {
+      camWrap.style.display = 'none';
+      state.campaignMission = null;
+      missionObjEl.style.display = 'none';
+    }
   });
 });
 
@@ -1143,6 +1219,8 @@ document.getElementById('btn-restart').addEventListener('click', () => {
   state.materials = 0;
   state.lastSurviveBonus = 0;
   state.timeOfDay = 0;
+  state.missionProgress = 0;
+  state.missionTarget = state.campaignMission ? state.campaignMission.target : 0;
   heroSystem.ultMeter = 0;
   heroSystem.ultActive = false;
   heroSystem.ultTimer = 0;
@@ -1846,6 +1924,22 @@ function resetBuildingColorOrigins() {
     }
 
     checkAchievements();
+
+    // Cek penyelesaian misi campaign
+    if (state.campaignMission && !state.isGameOver && getCamProgress() >= state.campaignMission.target) {
+      const m = state.campaignMission;
+      const meta = loadMeta();
+      meta.purple += m.reward;
+      meta.campaignUnlocked = Math.max(meta.campaignUnlocked || 1, m.id + 1);
+      saveMeta(meta);
+      state.gold += m.gold;
+      state.goldEarned += m.gold;
+      eventBanner.textContent = `MISI ${m.name} SELESAI! +${m.reward} 🟣 & $${m.gold}`;
+      sfx.heroLevelUp();
+      state.campaignMission = null;
+      missionObjEl.style.display = 'none';
+      // Setelah misi selesai, lanjut survive bebas
+    }
   }
 
   renderer.render(scene, camera);
