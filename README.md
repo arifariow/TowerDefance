@@ -112,3 +112,35 @@ npm run dev
 # Build untuk produksi (Vercel)
 npm run build
 ```
+
+---
+
+## Roadmap Pengembangan (Jangka Panjang)
+
+### Fase 1: Kualitas Hidup & Persistensi
+- [ ] **Auto Save/Load (`localStorage`):** Simpan otomatis posisi tembok, turret, bangunan ekonomi, gold, dan wave terakhir.
+- [ ] **Mini-Map Radar 2D:** Radar interaktif di pojok layar untuk memantau arah serbuan zombie di map `130x130`.
+- [ ] **Floating Combat Text:** Angka damage (`-45`), gold (`+12`), dan status *crit/slow* melayang di atas unit.
+- [ ] **Upgrade Bangunan Ekonomi:** Farm, Rumah, Toko, dan Bank bisa di-upgrade ke Lv.2–Lv.5.
+
+### Fase 2: Hero Progression & Mekanik Pertahanan Lanjutan
+- [ ] **Skill Aktif Hero:** *Air Strike* (bom karpet area), *EMP Blast* (stun zombie), dan *Overdrive* (tembak 2x lebih cepat).
+- [ ] **Leveling & Talent Tree Hero:** XP dari membunuh zombie untuk membuka pasif seperti *Lifesteal*, *Piercing*, atau *Move Speed*.
+- [ ] **Wall Gate (Pintu Gerbang):** Segmen tembok khusus yang bisa dilewati Hero namun tetap menahan zombie.
+- [ ] **Barbed Wire & Landmine:** Jebakan tanah murah di depan tembok untuk memperlambat dan melukai gelombang awal.
+
+### Fase 3: Ekspansi Zombie & Cuaca Dinamis
+- [ ] **Zombie Ranged & Flyer:** *Spitter* menembakkan proyektil asam jarak jauh dan *Bat/Drone Zombie* yang bisa terbang melewati tembok rendah.
+- [ ] **Boss Mechanics:** Boss memiliki skill khusus (memanggil minion, *charge* menghancurkan tembok, atau aura penyembuh).
+- [ ] **Siklus Siang–Malam & Cuaca:** Kabut malam, hujan deras, dan badai petir yang memengaruhi jarak pandang serta kecepatan gerak zombie.
+
+### Fase 4: Optimasi Performa & Endgame (Wave 1000 – 99.999)
+- [ ] **GPU Instancing (`InstancedMesh`):** Merender ribuan zombie dan proyektil sekaligus pada 60 FPS stabil.
+- [ ] **Mega-Turret & Orbital Strike:** Senjata super yang terbuka setelah melewati Wave 500 dan Wave 1000.
+- [ ] **Sistem Prestige / Rebirth:** Reset wave untuk mendapatkan *Relic* permanen (`+25% Gold & Damage`).
+
+### Fase 5: Online, Sosial & Kompetitif
+- [ ] **Global Leaderboard:** Papan peringkat rekor Wave tertinggi (terintegrasi REST API Laravel / Supabase).
+- [ ] **Achievement & Badge System:** Penghargaan untuk milestone tertentu (Wave 50, 100, 500, 1000, 9999, tanpa tembok hancur, dll).
+- [ ] **Custom Map & Sandbox Mode:** Editor map bebas untuk mengatur jumlah jalur jalan, posisi Resource Core, dan gelombang zombie kustom.
+

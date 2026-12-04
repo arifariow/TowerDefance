@@ -87,13 +87,14 @@ export class ZombieSystem {
     return { count, types, boss: w % 5 === 0 };
   }
 
-  spawnZombie(typeKey) {
+  spawnZombie(typeKey, spawnIdx = 0) {
     const cfg = ZOMBIE_TYPES[typeKey] || ZOMBIE_TYPES.normal;
     // Spawn sepanjang jalan sesuai jumlah jalur map (default 5)
     const roadCount = (this.roadCount) || 5;
     const roadIdx = Math.floor(Math.random() * roadCount);
     const angle = (roadIdx / roadCount) * Math.PI * 2 + 0.3 + (Math.random() - 0.5) * 0.45;
-    const radius = 33 + Math.random() * 5;
+    // Variasi posisi dalam kelompok: sebar di radius yang lebih lebar + offset sudut kecil
+    const radius = 33 + Math.random() * 5 + (spawnIdx % 4) * 0.8;
 
     const group = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.75 });
@@ -367,14 +368,33 @@ export class ZombieSystem {
 
   update(dt, onCoreHit, opts = {}) {
     const speedMult = opts.speedMult || 1;
+    this._dmgReduction = 1 - (opts.dmgReduction || 0);
     // Agresif di malam: speed zombie naik hingga +25% saat malam (timeOfDay ~0.5)
     const night = this.nightFactor || 1;
     const effSpeedMult = speedMult * night;
     if (this.spawnQueue.length > 0) {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
-        this.spawnZombie(this.spawnQueue.shift());
-        this.spawnTimer = 0.45;
+        // Spawn berkelompok (ramai): 3-6 zombie sekaligus dari kelompok yang sama
+        const batch = 3 + Math.floor(Math.random() * 4);
+        const leadType = this.spawnQueue.length > 0 ? this.spawnQueue[0] : 'normal';
+        const groupTypes = [leadType];
+        for (let bi = 1; bi < batch; bi++) {
+          // jenis lain di sekeliling sk mengikuti lead (70%) atau acak
+          if (this.spawnQueue.length > 0) {
+            const pick = Math.random() < 0.7 ? leadType : this.spawnQueue[Math.floor(Math.random() * this.spawnQueue.length)];
+            groupTypes.push(pick);
+          }
+        }
+        for (let bi = 0; bi < groupTypes.length; bi++) {
+          if (this.spawnQueue.length > 0) {
+            const target = groupTypes[bi];
+            const idx = this.spawnQueue.indexOf(target);
+            if (idx >= 0) this.spawnQueue.splice(idx, 1);
+            this.spawnZombie(target, bi);
+          }
+        }
+        this.spawnTimer = 0.5;
       }
     }
 
@@ -573,7 +593,7 @@ export class ZombieSystem {
           z.group.position.y = 0.8 + Math.abs(Math.sin(z.bobPhase)) * 0.4;
           z.group.rotation.y = Math.atan2(-pos.x, -pos.z);
           if (z.attackCooldown <= 0) {
-            onCoreHit(z.dmg * this.currentDmgMult * (this.extraDmgMult || 1) * affixDmgMult);
+            onCoreHit(z.dmg * this.currentDmgMult * (this.extraDmgMult || 1) * affixDmgMult * this._dmgReduction);
             z.attackCooldown = 1.0;
           }
         } else {
@@ -591,7 +611,7 @@ export class ZombieSystem {
         z.armL.rotation.x = Math.sin(z.bobPhase) * 0.6;
         z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.6;
         if (z.attackCooldown <= 0) {
-          const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1) * affixDmgMult);
+          const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1) * affixDmgMult * this._dmgReduction);
           this.wallSystem.damageSegment(blockingWall, atk);
           z.attackCooldown = 0.9;
         }
@@ -605,7 +625,7 @@ export class ZombieSystem {
           z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.6;
           z.group.rotation.y = Math.atan2(bPos.x - pos.x, bPos.z - pos.z);
           if (z.attackCooldown <= 0) {
-            const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1) * affixDmgMult);
+            const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1) * affixDmgMult * this._dmgReduction);
             const destroyed = this.economySystem.damageBuilding(nearbyBuilding, atk);
             if (destroyed) {
               if (this.effectsSystem) this.effectsSystem.spawnBurst(bPos, 0x94a3b8, 12, 5);
@@ -631,7 +651,7 @@ export class ZombieSystem {
         z.armL.rotation.x = Math.sin(z.bobPhase) * 0.6;
         z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.6;
         if (z.attackCooldown <= 0) {
-          const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1) * affixDmgMult);
+          const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1) * affixDmgMult * this._dmgReduction);
           if (attackTarget === 'hero') {
             if (this.heroSystem && this.heroSystem.takeDamage(atk) === 1) {
               // hero mati — kecilkan reward? tidak perlu

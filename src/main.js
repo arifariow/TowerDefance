@@ -179,6 +179,7 @@ const state = {
   lastSurviveBonus: 0, // cegah bonus survive berulang tiap frame
   choiceActive: false,  // kartu pilihan antar-wave
   choiceBuff: {},       // buff aktif dari pilihan
+  metaBonus: { startGold: 0, globalDmg: 0, startHp: 0, armor: 0 },
 };
 
 // DOM Elements
@@ -420,6 +421,49 @@ function saveStats() {
   s.bestGold = Math.max(s.bestGold, state.goldEarned);
   localStorage.setItem(SAVE_KEY, JSON.stringify(s));
   return s;
+}
+
+// ===== Meta-progresi (N-206): koin ungu persisten antar-run =====
+const META_KEY = 'towerdefance_meta_v1';
+function loadMeta() {
+  try {
+    return JSON.parse(localStorage.getItem(META_KEY)) || { purple: 0, upgrades: {} };
+  } catch {
+    return { purple: 0, upgrades: {} };
+  }
+}
+function saveMeta(m) {
+  localStorage.setItem(META_KEY, JSON.stringify(m));
+}
+// Naikkan koin ungu saat game over (berdasarkan capaian run)
+function grantMetaReward() {
+  const m = loadMeta();
+  const earned = Math.max(0, Math.floor(state.wave / 3)) + Math.floor(state.kills / 50) + (state.wave >= 10 ? 2 : 0);
+  if (earned > 0) {
+    m.purple += earned;
+    saveMeta(m);
+  }
+  return earned;
+}
+const META_UPGRADES = {
+  startGold: { name: 'Start +100 Gold', cost: 15, max: 5, desc: '+100 gold saat mulai run', apply: (lvl) => {} },
+  globalDmg: { name: 'Damage Global +5%', cost: 20, max: 10, desc: '+5% damage semua unit per level', apply: (lvl) => {} },
+  startHp: { name: 'Start +100 Core HP', cost: 10, max: 8, desc: '+100 HP inti saat mulai', apply: (lvl) => {} },
+  armor: { name: 'Zombie -5% Damage', cost: 25, max: 5, desc: '-5% damage zombie per level', apply: (lvl) => {} }
+};
+// Terapkan upgrade meta ke run yang baru mulai
+function applyMetaToRun() {
+  const m = loadMeta();
+  const up = m.upgrades || {};
+  state.metaBonus = {
+    startGold: (up.startGold || 0) * 100,
+    globalDmg: (up.globalDmg || 0) * 0.05,
+    startHp: (up.startHp || 0) * 100,
+    armor: (up.armor || 0) * 0.05
+  };
+  state.gold += state.metaBonus.startGold;
+  state.maxCoreHp += state.metaBonus.startHp;
+  state.coreHp = Math.min(state.maxCoreHp, state.coreHp + state.metaBonus.startHp);
 }
 
 // ---- Achievements ----
@@ -698,6 +742,7 @@ document.querySelectorAll('.weapon-btn[data-heroclass]').forEach((btn) => {
 document.getElementById('btn-play-lobby').addEventListener('click', () => {
   lobbyModal.classList.add('hidden');
   state.gold = DIFFICULTY[difficulty].startGold;
+  applyMetaToRun();
   zombieSystem.roadCount = { forest: 5, desert: 4, snow: 6 }[theme] || 5;
   sfx.startAmbient();
   sfx.startMusic();
@@ -1045,6 +1090,7 @@ document.getElementById('btn-restart').addEventListener('click', () => {
   state.coreLevel = 1;
   state.coreHp = 500;
   state.maxCoreHp = 500;
+  applyMetaToRun();
   state.wave = 1;
   state.waveActive = false;
   state.isGameOver = false;
@@ -1483,11 +1529,11 @@ function animate(now) {
   const choiceB = state.choiceBuff;
   const turretOpts = {
     fireRateMult: (eventSystem.getBuff('turretFireRate') ? 1.35 : 1) * (choiceB.turretFR ? 1.25 : 1),
-    dmgMult: (eventSystem.getBuff('turretDmg') ? 1.4 : 1) * weatherSystem.getTurretDmgBonus() * (biomeBonus.fireDmgMult || 1) * (choiceB.turretDMG ? 1.3 : 1)
+    dmgMult: (eventSystem.getBuff('turretDmg') ? 1.4 : 1) * weatherSystem.getTurretDmgBonus() * (biomeBonus.fireDmgMult || 1) * (choiceB.turretDMG ? 1.3 : 1) * (1 + state.metaBonus.globalDmg)
   };
   const heroOpts = {
     fireRateMult: (eventSystem.getBuff('heroFury') ? 1.4 : 1) * (heroSystem.ultActive ? 1.8 : 1) * (heroSystem.overdriveT > 0 ? 2.2 : 1) * (choiceB.heroDMG ? 1 : 1),
-    dmgMult: (eventSystem.getBuff('heroFury') ? 1.3 : 1) * (heroSystem.ultActive ? 1.5 : 1) * heroSystem.getDmgMult() * (heroSystem.overdriveT > 0 ? 1.4 : 1) * (choiceB.heroDMG ? 1.4 : 1),
+    dmgMult: (eventSystem.getBuff('heroFury') ? 1.3 : 1) * (heroSystem.ultActive ? 1.5 : 1) * heroSystem.getDmgMult() * (heroSystem.overdriveT > 0 ? 1.4 : 1) * (choiceB.heroDMG ? 1.4 : 1) * (1 + state.metaBonus.globalDmg),
     // Ultimate: AoE damage di sekitar hero selama Rage aktif
     onUltTick: (dt) => {
       const ULT_RADIUS = 6.5;
@@ -1504,7 +1550,8 @@ function animate(now) {
     }
   };
   const zombieOpts = {
-    speedMult: (DIFFICULTY[difficulty].enemySpeedMult) * (eventSystem.getBuff('zombieSpeed') ? 1.25 : 1) * weatherSystem.getSpeedPenalty()
+    speedMult: (DIFFICULTY[difficulty].enemySpeedMult) * (eventSystem.getBuff('zombieSpeed') ? 1.25 : 1) * weatherSystem.getSpeedPenalty(),
+    dmgReduction: state.metaBonus.armor
   };
   // Zombie lebih agresif di malam
   zombieSystem.nightFactor = 1 + Math.sin(state.timeOfDay * Math.PI) * 0.25;
@@ -1547,12 +1594,13 @@ function animate(now) {
         state.coreHp = 0;
         state.isGameOver = true;
         const st = saveStats();
+        const metaEarned = grantMetaReward();
         const el = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v; };
         el('go-wave', state.wave);
         el('go-kills', state.kills);
         el('go-gold', state.goldEarned);
         el('go-best', st.bestWave);
-        gameoverStats.textContent = `Bertahan sampai Wave ${state.wave}`;
+        gameoverStats.textContent = `Bertahan sampai Wave ${state.wave}` + (metaEarned > 0 ? ` · +${metaEarned} 🟣` : '');
         sfx.gameOver();
         gameoverModal.classList.remove('hidden');
       }
