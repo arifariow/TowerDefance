@@ -513,6 +513,16 @@ function checkAchievements() {
   }
 }
 
+// Tema wave (variasi label agar terasa progres)
+function waveTheme(w) {
+  if (w % 20 === 0) return '👑 BOSS RUSH';
+  if (w % 10 === 0) return '💀 SIEGE';
+  if (w % 7 === 0) return '⚔ AMBUSH';
+  if (w % 5 === 0) return '👿 BOSS';
+  if (w % 3 === 0) return '🔥 SWARM';
+  return '';
+}
+
 function updateHUD() {
   goldEl.textContent = Math.floor(state.gold);
   incomeEl.textContent = `(+${state.incomePerSec}/s)`;
@@ -523,7 +533,7 @@ function updateHUD() {
   coreHpText.textContent = `${Math.max(0, Math.ceil(state.coreHp))}/${state.maxCoreHp}`;
   const coreCost = Math.round(80 * Math.pow(1.45, state.coreLevel - 1));
   btnUpgCore.textContent = `Core + ($${coreCost})`;
-  waveEl.textContent = `Wave ${state.wave} / 99999` + (state.mode === 'survive' ? ' · Survive' : '');
+  waveEl.textContent = `Wave ${state.wave} / 99999` + (state.mode === 'survive' ? ' · Survive' : '') + (waveTheme(state.wave) ? ' ' + waveTheme(state.wave) : '');
   if (killEl) killEl.textContent = `☠ ${state.kills}`;
   const dpEl = document.getElementById('dayphase');
   if (dpEl) {
@@ -595,12 +605,23 @@ document.querySelectorAll('.tool-btn').forEach((btn) => {
   });
 });
 
+function startNextWave() {
+  const df = DIFFICULTY[difficulty];
+  zombieSystem.startWave(state.wave, difficulty, { hpMult: df.enemyHpMult, dmgMult: df.enemyDmgMult });
+  // Tema wave: modifikasi komposisi
+  const w = state.wave;
+  if (w % 20 === 0) { for (let i = 0; i < 2; i++) zombieSystem.spawnQueue.push('boss'); }
+  else if (w % 10 === 0) { for (let i = 0; i < 4; i++) zombieSystem.spawnQueue.push('brute'); }
+  else if (w % 7 === 0) { for (let i = 0; i < 6; i++) zombieSystem.spawnQueue.push('runner'); }
+  else if (w % 5 === 0) { zombieSystem.spawnQueue.push('boss'); }
+  else if (w % 3 === 0) { for (let i = 0; i < 8; i++) zombieSystem.spawnQueue.push('normal'); }
+  updateHUD();
+}
+
 btnNextWave.addEventListener('click', () => {
   if (state.waveActive || state.isGameOver) return;
   state.waveActive = true;
-  const df = DIFFICULTY[difficulty];
-  zombieSystem.startWave(state.wave, difficulty, { hpMult: df.enemyHpMult, dmgMult: df.enemyDmgMult });
-  updateHUD();
+  startNextWave();
 });
 
 btnAutoWave.addEventListener('click', () => {
@@ -1813,8 +1834,7 @@ function resetBuildingColorOrigins() {
       }
       if (state.autoWave) {
         state.waveActive = true;
-        const df = DIFFICULTY[difficulty];
-        zombieSystem.startWave(state.wave, difficulty, { hpMult: df.enemyHpMult, dmgMult: df.enemyDmgMult });
+        startNextWave();
       }
       updateHUD();
     }
