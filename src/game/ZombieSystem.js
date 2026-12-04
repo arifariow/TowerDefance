@@ -211,7 +211,11 @@ export class ZombieSystem {
       affixRing: null,
       _mutated: false,
       _bloodlustT: 0,
-      _affixApplied: false
+      _affixApplied: false,
+      bossSkillCd: 0,   // cooldown skill boss
+      bossSummonTimer: 0, // timer summon minion
+      bossSlamT: 0,      // telegraph slam
+      _bossHad: false
     });
     this.applyAffixVisual(this.zombies[this.zombies.length - 1]);
   }
@@ -347,6 +351,47 @@ export class ZombieSystem {
       }
       // Spin affix ring
       if (z.affixRing) z.affixRing.rotation.z += dt * 2;
+
+      // ===== Boss unique skills (A-003) =====
+      if (z.type === 'boss') {
+        z._bossHad = true;
+        z.bossSkillCd -= dt;
+        if (z.bossSkillCd <= 0) {
+          z.bossSkillCd = 7;
+          // Pilih skill acak: summon minion atau slam
+          const skill = Math.random() < 0.5 ? 'summon' : 'slam';
+          if (skill === 'summon') {
+            for (let i = 0; i < 3; i++) {
+              const t = this.spawnQueue.length > 0 ? this.spawnQueue[0] : 'normal';
+              this.spawnZombie(t);
+            }
+            if (this.effectsSystem) {
+              this.effectsSystem.spawnBurst(z.group.position, 0x991b1b, 14, 5);
+              this.effectsSystem.addFloater(z.group.position, 'SUMMON!', 0x991b1b, 1.2);
+            }
+          } else {
+            z.bossSlamT = 0.6; // telegraph lalu ledakan
+            if (this.effectsSystem) {
+              this.effectsSystem.spawnRing(z.group.position, 0xef4444, 4.5);
+              this.effectsSystem.addFloater(z.group.position, 'SLAM!', 0xef4444, 1.2);
+            }
+          }
+        }
+        // Eksekusi slam setelah telegraph
+        if (z.bossSlamT > 0) {
+          z.bossSlamT -= dt;
+          if (z.bossSlamT <= 0 && this.effectsSystem) {
+            this.effectsSystem.spawnRing(z.group.position, 0xef4444, 4.5);
+            this.effectsSystem.addShake(0.7);
+            for (const other of [...this.zombies]) {
+              if (other !== z && other.group.position.distanceTo(z.group.position) <= 4.5) {
+                other.hp -= 25;
+                if (other.hp <= 0) this.killZombie(other);
+              }
+            }
+          }
+        }
+      }
 
       // ===== Mutasi tengah wave (N-202) =====
       if (!z._mutated && z.type === 'normal' && z.hp < z.maxHp * 0.3 && (this.currentWaveScale >= 10)) {
