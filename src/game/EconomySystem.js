@@ -58,6 +58,15 @@ export class EconomySystem {
       roof.position.y = 1.5;
       roof.castShadow = true;
       group.add(base, roof);
+      // Jendela (cahaya hangat) + pintu
+      const winMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.4 });
+      const winL = new THREE.Mesh(new THREE.CircleGeometry(0.16, 10), winMat);
+      winL.position.set(-0.42, 0.75, 0.9);
+      const winR = winL.clone();
+      winR.position.x = 0.42;
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.5, 0.04), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.8 }));
+      door.position.set(0, 0.35, 0.98);
+      group.add(winL, winR, door);
     } else {
       const base = new THREE.Mesh(
         new THREE.CylinderGeometry(1.05, 1.15, 1.4, 16),
@@ -71,6 +80,23 @@ export class EconomySystem {
       );
       awning.position.y = 1.25;
       group.add(base, awning);
+      // Pintu + detail fasad (shop: etalase; bank: tiang)
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.6, 0.05), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 }));
+      door.position.set(0, 0.4, 1.12);
+      group.add(door);
+      if (kind === 'shop') {
+        const vitrine = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.04), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0ea5e9, emissiveIntensity: 0.3 }));
+        vitrine.position.set(0.5, 0.7, 1.12);
+        group.add(vitrine);
+      } else {
+        // Bank: 2 kolom
+        const colMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5 });
+        const colL = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.2, 8), colMat);
+        colL.position.set(-0.5, 0.7, 1.0);
+        const colR = colL.clone();
+        colR.position.x = 0.5;
+        group.add(colL, colR);
+      }
     }
     // ===== Bangunan energi & penyimpanan =====
     if (kind === 'solar') {
