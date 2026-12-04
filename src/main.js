@@ -475,11 +475,21 @@ function applyMetaToRun() {
     startGold: (up.startGold || 0) * 100,
     globalDmg: (up.globalDmg || 0) * 0.05,
     startHp: (up.startHp || 0) * 100,
-    armor: (up.armor || 0) * 0.05
+    armor: (up.armor || 0) * 0.05,
+    fireRate: (up.fireRate || 0) * 0.04,
+    incomeStart: (up.incomeStart || 0),
+    turretStart: (up.turretStart || 0),
+    convRate: (up.convRate || 0) * 10
   };
   state.gold += state.metaBonus.startGold;
+  state.incomePerSec += state.metaBonus.incomeStart;
   state.maxCoreHp += state.metaBonus.startHp;
   state.coreHp = Math.min(state.maxCoreHp, state.coreHp + state.metaBonus.startHp);
+  // Mulai dengan turret MG extra (research)
+  for (let i = 0; i < state.metaBonus.turretStart; i++) {
+    const a = (i / Math.max(1, state.metaBonus.turretStart)) * Math.PI * 2;
+    turretSystem.addTurret('mg', new THREE.Vector3(Math.cos(a) * 6, 0, Math.sin(a) * 6));
+  }
 }
 
 // ===== Campaign multi-misi (N-181) =====
@@ -706,8 +716,8 @@ btnMute.addEventListener('click', () => {
 btnConvert.addEventListener('click', () => {
   if (state.materials < 5 || state.isGameOver) return;
   state.materials -= 5;
-  earnGold(50);
-  eventBanner.textContent = '5 material → $50';
+  earnGold(50 + state.metaBonus.convRate);
+  eventBanner.textContent = '5 material → $' + (50 + state.metaBonus.convRate);
   sfx.sell();
   updateHUD();
 });
@@ -1373,12 +1383,22 @@ btnSkillDmg.addEventListener('click', () => { heroSystem.learnSkill('dmgUp'); re
 btnSkillSpeed.addEventListener('click', () => { heroSystem.learnSkill('speedUp'); refreshSkillModal(); updateHUD(); });
 btnSkillHp.addEventListener('click', () => { heroSystem.learnSkill('hpUp'); refreshSkillModal(); updateHUD(); });
 
-// ===== Meta-upgrade Shop (N-206) =====
+// ===== Meta-upgrade Shop (N-206) + Research (N-208) =====
+const RESEARCH_UPGRADES = {
+  fireRate: { name: 'Turret Fire Rate +4%', cost: 18, max: 10, desc: '+4% kecepatan tembak turret per level', apply: (lvl) => {} },
+  turretStart: { name: 'Mulai dengan Turret', cost: 12, max: 3, desc: 'Mulai run dengan turret MG ekstra per level', apply: (lvl) => {} },
+  incomeStart: { name: 'Income Awal +1/s', cost: 10, max: 5, desc: '+1 income pasif saat mulai per level', apply: (lvl) => {} },
+  convRate: { name: 'Konversi Material lebih baik', cost: 22, max: 4, desc: '+$10 tiap nilaiversi 5 material per level', apply: (lvl) => {} }
+};
+let shopTab = 'meta';
 function renderShop() {
   const m = loadMeta();
   shopPurple.textContent = m.purple;
   shopList.innerHTML = '';
-  Object.entries(META_UPGRADES).forEach(([key, cfg]) => {
+  const cfgSet = shopTab === 'research' ? RESEARCH_UPGRADES : META_UPGRADES;
+  document.getElementById('shop-tab-meta').style.background = shopTab === 'meta' ? 'rgba(192,132,252,.25)' : '';
+  document.getElementById('shop-tab-research').style.background = shopTab === 'research' ? 'rgba(192,132,252,.25)' : '';
+  Object.entries(cfgSet).forEach(([key, cfg]) => {
     const lvl = m.upgrades[key] || 0;
     const maxed = lvl >= cfg.max;
     const row = document.createElement('div');
@@ -1404,6 +1424,8 @@ function renderShop() {
 }
 btnOpenShop.addEventListener('click', () => { renderShop(); shopModal.classList.remove('hidden'); });
 btnCloseShop.addEventListener('click', () => shopModal.classList.add('hidden'));
+document.getElementById('shop-tab-meta').addEventListener('click', () => { shopTab = 'meta'; renderShop(); });
+document.getElementById('shop-tab-research').addEventListener('click', () => { shopTab = 'research'; renderShop(); });
 
 // ===== Choice Card (pilih boost antar-wave) =====
 const CHOICE_POOL = [
@@ -1687,7 +1709,7 @@ function animate(now) {
   const buffs = eventSystem.activeBuffs;
   const choiceB = state.choiceBuff;
   const turretOpts = {
-    fireRateMult: (eventSystem.getBuff('turretFireRate') ? 1.35 : 1) * (choiceB.turretFR ? 1.25 : 1),
+    fireRateMult: (eventSystem.getBuff('turretFireRate') ? 1.35 : 1) * (choiceB.turretFR ? 1.25 : 1) * (1 + state.metaBonus.fireRate),
     dmgMult: (eventSystem.getBuff('turretDmg') ? 1.4 : 1) * weatherSystem.getTurretDmgBonus() * (biomeBonus.fireDmgMult || 1) * (choiceB.turretDMG ? 1.3 : 1) * (1 + state.metaBonus.globalDmg)
   };
   const heroOpts = {
