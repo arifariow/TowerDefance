@@ -662,6 +662,17 @@ body.low-hp #game-container::after {
 }
 .inc-icon svg { width: 10px; height: 10px; }
 
+/* Saat lobby aktif: sembunyikan HUD gameplay agar bersih */
+body.lobby-active #hud-top,
+body.lobby-active #sidebar-left,
+body.lobby-active #sidebar-right,
+body.lobby-active #bottom-bar,
+body.lobby-active #minimap,
+body.lobby-active #pov-bar,
+body.lobby-active #event-banner {
+  display: none !important;
+}
+
 /* Pause Overlay styles */
 #pause-modal .modal-card { max-width: 320px; }
 

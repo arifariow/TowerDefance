@@ -187,6 +187,7 @@ const state = {
   missionTarget: 0,
   // Daily challenge (N-182)
   daily: null,
+  inLobby: true,  // cegah gameplay UI/overlay muncul saat lobby
 };
 
 // DOM Elements
@@ -780,8 +781,19 @@ btnLobbyPause.addEventListener('click', () => {
   state.paused = false;
   btnPause.style.background = '';
   gameoverModal.classList.add('hidden');
-  lobbyModal.classList.remove('hidden');
+  goToLobby();
 });
+
+// Kembali ke lobby (bersihkan state gameplay + overlay)
+function goToLobby() {
+  state.inLobby = true;
+  document.body.classList.add('lobby-active');
+  clearPovLabels();
+  hidePlacementGhost();
+  closeInspector();
+  lobbyModal.classList.remove('hidden');
+  camCtrl.setPov('defense');
+}
 
 btnSpeed.addEventListener('click', () => {
   state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 3 : 1;
@@ -902,6 +914,9 @@ document.querySelectorAll('.weapon-btn[data-heroclass]').forEach((btn) => {
 
 document.getElementById('btn-play-lobby').addEventListener('click', () => {
   lobbyModal.classList.add('hidden');
+  state.inLobby = false;
+  document.body.classList.remove('lobby-active');
+  camCtrl.setPov('defense');
   state.gold = DIFFICULTY[difficulty].startGold;
   applyDaily();
   applyMetaToRun();
@@ -935,7 +950,7 @@ document.getElementById('btn-lobby-tutorial').addEventListener('click', () => {
 
 document.getElementById('btn-back-lobby').addEventListener('click', () => {
   gameoverModal.classList.add('hidden');
-  lobbyModal.classList.remove('hidden');
+  goToLobby();
 });
 
 document.querySelectorAll('.weapon-btn[data-weapon]').forEach((btn) => {
@@ -1252,6 +1267,8 @@ document.getElementById('btn-restart').addEventListener('click', () => {
   weatherSystem.clearAll();
   economySystem.clearAll();
   eventSystem.activeEvent = null;
+  state.inLobby = false;
+  document.body.classList.remove('lobby-active');
   heroSystem.moveTo(new THREE.Vector3(0, 0, 4.5));
   state.gold = 250;
   state.incomePerSec = 2;
@@ -1553,6 +1570,7 @@ function drawLabel(l, text, color) {
 
 function buildPovOverlay() {
   clearPovLabels();
+  if (state.inLobby) return; // jangan tampilkan overlay gameplay saat masih lobby
   const pov = camCtrl.currentPov;
   const labelAt = (pos, text, color, yOff = 2.0) => {
     const l = getPovLabel();
@@ -1730,7 +1748,7 @@ function animate(now) {
   }
   // Refresh overlay POV (war) tiap ~0.25s — hanya jika jumlah zombie berubah (hemat)
   povOverlayTimer -= rawDt;
-  if (povOverlayTimer <= 0) {
+  if (povOverlayTimer <= 0 && !state.inLobby) {
     povOverlayTimer = 0.25;
     if (camCtrl.currentPov === 'war') {
       if (zombieSystem.zombies.length !== lastPovZombieCount) {
@@ -2019,3 +2037,5 @@ function resetBuildingColorOrigins() {
 
 updateHUD();
 requestAnimationFrame(animate);
+// Class lobby pada boot awal
+document.body.classList.add('lobby-active');
