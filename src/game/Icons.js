@@ -1,16 +1,38 @@
+/**
+ * Ikon SVG custom, vektor, sesuai tema game (militer/pertahanan, palet gelap).
+ * Tidak ada emoji.
+ */
+const S = 'viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+const stroke = (c) => `stroke="${c}"`;
+const fillish = (c) => `fill="${c}" fill-opacity="0.22"`;
+
 export const ICONS = {
-  gold: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fbbf24" stroke-width="2"><circle cx="12" cy="12" r="9" fill="#f59e0b" fill-opacity="0.25"/><path d="M12 7v10M9 10h6M9 14h6"/></svg>`,
-  core: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#38bdf8" stroke-width="2"><polygon points="12 2 20 8 17 20 7 20 4 8" fill="#0284c7" fill-opacity="0.3"/></svg>`,
-  wave: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#ef4444" stroke-width="2"><path d="M12 3l8 4v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z" fill="#ef4444" fill-opacity="0.2"/></svg>`,
-  soundOn: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 010 7"/></svg>`,
-  soundOff: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>`,
-  war: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4"/></svg>`,
-  defense: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/></svg>`,
-  resource: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
-  wall: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="12" y1="5" x2="12" y2="12"/><line x1="8" y1="12" x2="8" y2="19"/><line x1="16" y1="12" x2="16" y2="19"/></svg>`,
-  mg: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#f59e0b" stroke-width="2"><rect x="4" y="9" width="10" height="7" rx="1"/><line x1="14" y1="11" x2="22" y2="11"/><line x1="14" y1="14" x2="22" y2="14"/><line x1="7" y1="16" x2="5" y2="21"/><line x1="11" y1="16" x2="13" y2="21"/></svg>`,
-  cannon: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#ef4444" stroke-width="2"><circle cx="9" cy="15" r="4"/><path d="M11 12l9-5 2 3-9 5"/><line x1="5" y1="19" x2="13" y2="19"/></svg>`,
-  frost: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#38bdf8" stroke-width="2"><line x1="12" y1="2" x2="12" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>`,
-  laser: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#c084fc" stroke-width="2"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/><line x1="12" y1="2" x2="12" y2="4"/></svg>`,
-  inspect: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#94a3b8" stroke-width="2"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>`
+  farm: `<svg ${S} ${stroke('#65a30d')} ${fillish('#65a30d')}><path d="M4 20v-9l8-6 8 6v9"/><path d="M4 15h16M12 5v15M12 10l2-1M12 14l2-1"/></svg>`,
+  house: `<svg ${S} ${stroke('#d97706')} ${fillish('#d97706')}><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><rect x="10" y="14" width="4" height="6"/></svg>`,
+  shop: `<svg ${S} ${stroke('#0284c7')} ${fillish('#0284c7')}><path d="M4 7l1-3h14l1 3"/><rect x="4" y="7" width="16" height="13"/><path d="M9 7v2a3 3 0 006 0V7M4 12h16"/></svg>`,
+  bank: `<svg ${S} ${stroke('#10b981')} ${fillish('#10b981')}><path d="M3 9l9-5 9 5"/><path d="M4 9v9M20 9v9M3 20h18"/><rect x="7" y="12" width="2.5" height="4"/><rect x="11" y="12" width="2.5" height="4"/><rect x="15" y="12" width="2.5" height="4"/></svg>`,
+  wall: `<svg ${S} ${stroke('#94a3b8')} ${fillish('#94a3b8')}><rect x="3" y="6" width="18" height="13" rx="1.5"/><path d="M3 12h18M9 6v13M15 6v13"/><path d="M9 12h6"/></svg>`,
+  mg: `<svg ${S} ${stroke('#f59e0b')} ${fillish('#f59e0b')}><rect x="3" y="9" width="11" height="6" rx="1"/><path d="M14 11h7M14 14h7"/><path d="M6 15l-1 4M11 15l1 4"/><circle cx="17.5" cy="12.5" r="0.8"/></svg>`,
+  cannon: `<svg ${S} ${stroke('#ef4444')} ${fillish('#ef4444')}><circle cx="8" cy="14" r="4.2"/><path d="M10 12l9-6 2.5 3-9 6"/><path d="M4 18h9M4 20h7"/></svg>`,
+  frost: `<svg ${S} ${stroke('#38bdf8')} ${fillish('#38bdf8')}><path d="M12 2v20M2 12h20"/><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg>`,
+  laser: `<svg ${S} ${stroke('#c084fc')} ${fillish('#c084fc')}><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8" stroke-dasharray="2.5 2.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>`,
+  flame: `<svg ${S} ${stroke('#f97316')} ${fillish('#f97316')}><path d="M12 3c1 3 4 4.5 4 8a4 4 0 01-8 0c0-1.5.5-2.5 1-3.5C10 9 11 8 12 3z"/><path d="M12 21a4 4 0 004-4c0-1.5-.5-2.5-1-3.5"/></svg>`,
+  sniper: `<svg ${S} ${stroke('#22c55e')} ${fillish('#22c55e')}><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="7" stroke-dasharray="1.5 3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>`,
+  inspect: `<svg ${S} ${stroke('#a5b4fc')} ${fillish('#a5b4fc')}><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/><path d="M8.5 11h5M11 8.5v5"/></svg>`,
+  repair: `<svg ${S} ${stroke('#4ade80')} ${fillish('#4ade80')}><path d="M14 7l3-3a2.5 2.5 0 013.5 3.5l-3 3-3.5-3.5z"/><path d="M12 9l4 4-6.5 6.5a2 2 0 01-2.8 0l-2.2-2.2a2 2 0 010-2.8L12 9z"/></svg>`,
+  hero: `<svg ${S} ${stroke('#22c55e')} ${fillish('#22c55e')}><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/><path d="M12 5l1.5 3L12 10.5 10.5 8z"/></svg>`,
+  skull: `<svg ${S} ${stroke('#ef4444')} ${fillish('#ef4444')}><path d="M12 3a7 7 0 00-7 7c0 2.5 1.2 4 2.5 5V18a1.5 1.5 0 001.5 1.5h6A1.5 1.5 0 0016.5 18v-3c1.3-1 2.5-2.5 2.5-5a7 7 0 00-7-7z"/><circle cx="9" cy="11" r="1.2"/><circle cx="15" cy="11" r="1.2"/><path d="M11 15h2"/></svg>`,
+  target: `<svg ${S} ${stroke('#fbbf24')} ${fillish('#fbbf24')}><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>`,
+  pause: `<svg ${S} ${stroke('#f59e0b')}><path d="M9 6v12M15 6v12"/></svg>`,
+  speed: `<svg ${S} ${stroke('#38bdf8')}><path d="M4 18l9-10M4 18h9M13 18l7-10"/></svg>`,
+  soundOn: `<svg ${S} ${stroke('#f8fafc')}><path d="M11 6L6 10H3v4h3l5 4V6z"/><path d="M16 9a3.5 3.5 0 010 6M18.5 7a6 6 0 010 10"/></svg>`,
+  soundOff: `<svg ${S} ${stroke('#f8fafc')}><path d="M11 6L6 10H3v4h3l5 4V6z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>`,
+  question: `<svg ${S} ${stroke('#94a3b8')}><circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 015 0c0 1.5-2 1.6-2 3"/><circle cx="12" cy="16" r="0.7" fill="#94a3b8"/></svg>`,
+  close: `<svg ${S} ${stroke('#94a3b8')}><path d="M6 6l12 12M18 6L6 18"/></svg>`,
+  gold: `<svg ${S} ${stroke('#fbbf24')} ${fillish('#fbbf24')}><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v9M8.5 10h7M8.5 14h7"/></svg>`,
+  core: `<svg ${S} ${stroke('#38bdf8')} ${fillish('#38bdf8')}><path d="M12 3l8 4.5V16c0 4.5-3.2 7.2-8 8.5-4.8-1.3-8-4-8-8.5V7.5z"/><path d="M12 8v9M8.5 10.5h7M8.5 14.5h7"/></svg>`,
+  wave: `<svg ${S} ${stroke('#ef4444')} ${fillish('#ef4444')}><path d="M12 3l8 4v6c0 4.5-3.2 7.2-8 8.5-4.8-1.3-8-4-8-8.5V7z"/><path d="M12 7v6M8.5 9h7"/></svg>`,
+  war: `<svg ${S} ${stroke('#f87171')} ${fillish('#f87171')}><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17"/><path d="M12 3.5a8.5 8.5 0 010 17"/></svg>`,
+  defense: `<svg ${S} ${stroke('#38bdf8')} ${fillish('#38bdf8')}><path d="M12 3l8 4v6c0 4.5-3.2 7.2-8 8.5-4.8-1.3-8-4-8-8.5V7z"/><path d="M12 8v8M9 11h6"/></svg>`,
+  resource: `<svg ${S} ${stroke('#4ade80')} ${fillish('#4ade80')}><path d="M13 2L3 14h8l-1 8L21 10h-8z"/></svg>`,
 };

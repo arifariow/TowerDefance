@@ -41,7 +41,8 @@ dirLight.shadow.camera.top = d;
 dirLight.shadow.camera.bottom = -d;
 scene.add(dirLight);
 
-const world = createWorld(scene);
+let theme = 'forest';
+const world = createWorld(scene, theme);
 const wallSystem = new WallSystem(scene);
 const effectsSystem = new EffectsSystem(scene, camera);
 const zombieSystem = new ZombieSystem(scene, wallSystem, effectsSystem);
@@ -55,7 +56,7 @@ zombieSystem.economySystem = economySystem;
 zombieSystem.onBuildingDestroyed = (b) => {
   state.incomePerSec = Math.max(0, state.incomePerSec - b.income);
   eventBanner.textContent = `${b.name} hancur! Income -${b.income}/s`;
-  sfx.playTone(110, 50, 0.3, 'sawtooth', 0.08);
+  sfx.explosion();
   updateHUD();
 };
 
@@ -124,7 +125,9 @@ const state = {
   paused: false,
   speed: 1,
   kills: 0,
-  goldEarned: 0
+  goldEarned: 0,
+  timeOfDay: 0,
+  dayNight: true
 };
 
 // DOM Elements
@@ -192,8 +195,61 @@ function showInvalidPlacement(pt) {
   invalidRing.position.set(pt.x, 0.12, pt.z);
   invalidRing.visible = true;
   invalidRingTimer = 0.45;
-  sfx.playTone(120, 80, 0.12, 'sawtooth', 0.05);
+  sfx.hurt();
   eventBanner.textContent = 'Tidak bisa menumpuk bangunan di area ini!';
+}
+
+// ===== Placement ghost preview (opacity ~50%) =====
+// Disc + ring footprint untuk memberi visual peletakan: hijau = aman, merah = nabrak.
+const placementGhost = new THREE.Group();
+const ghostDisc = new THREE.Mesh(
+  new THREE.CircleGeometry(1, 24),
+  new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.28, depthWrite: false })
+);
+ghostDisc.rotation.x = -Math.PI / 2;
+ghostDisc.position.y = 0.06;
+const ghostRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.92, 1.0, 32),
+  new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+);
+ghostRing.rotation.x = -Math.PI / 2;
+ghostRing.position.y = 0.08;
+placementGhost.add(ghostDisc, ghostRing);
+placementGhost.visible = false;
+scene.add(placementGhost);
+
+const GHOST_RADIUS = {
+  farm: 1.1, house: 1.1, shop: 1.15, bank: 1.2,
+  wall: 0.6, mg: 0.85, cannon: 0.95, frost: 0.9,
+  laser: 0.9, flame: 0.9, sniper: 0.95
+};
+
+function isBuildTool() {
+  return ECONOMY_CONFIGS[state.activeTool] || TURRET_CONFIGS[state.activeTool];
+}
+
+function updatePlacementGhost(clientX, clientY) {
+  if (!isBuildTool() || state.isGameOver || state.paused) {
+    placementGhost.visible = false;
+    return;
+  }
+  const pt = getGroundPoint(clientX, clientY);
+  if (!pt) {
+    placementGhost.visible = false;
+    return;
+  }
+  const valid = isPlacementValid(pt);
+  const radius = GHOST_RADIUS[state.activeTool] || 1;
+  ghostDisc.material.color.setHex(valid ? 0x22c55e : 0xef4444);
+  ghostRing.material.color.setHex(valid ? 0x22c55e : 0xef4444);
+  ghostDisc.scale.setScalar(radius);
+  ghostRing.scale.setScalar(radius);
+  placementGhost.position.set(pt.x, 0, pt.z);
+  placementGhost.visible = true;
+}
+
+function hidePlacementGhost() {
+  placementGhost.visible = false;
 }
 const inspectorPanel = document.getElementById('inspector-panel');
 const inspectorTitle = document.getElementById('inspector-title');
@@ -253,7 +309,7 @@ function checkAchievements() {
       unlocked.push(a.id);
       changed = true;
       eventBanner.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px">🏆 <b>${a.name}:</b> ${a.desc}</span>`;
-      sfx.playTone(660, 990, 0.4, 'triangle', 0.09);
+      sfx.achievement();
     }
   }
   if (changed) localStorage.setItem(ACH_KEY, JSON.stringify(unlocked));
@@ -393,11 +449,33 @@ document.querySelectorAll('.weapon-btn[data-diff]').forEach((btn) => {
   });
 });
 
+document.querySelectorAll('.weapon-btn[data-theme]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.weapon-btn[data-theme]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    theme = btn.dataset.theme;
+    world.setTheme(theme);
+  });
+});
+
 document.getElementById('btn-play-lobby').addEventListener('click', () => {
   lobbyModal.classList.add('hidden');
   state.gold = DIFFICULTY[difficulty].startGold;
+  sfx.startAmbient();
+  sfx.startMusic();
   updateHUD();
 });
+
+// Tampilkan statistik terbaik di lobby
+(function initLobbyBest() {
+  const st = loadStats();
+  const el = document.getElementById('lobby-best');
+  if (el) {
+    el.textContent = st.bestWave > 0
+      ? `🏆 Rekor: Wave ${st.bestWave} · ${st.totalKills} kills · ${st.bestGold} gold`
+      : 'Belum ada rekor. Menangkan wave pertamamu!';
+  }
+})();
 
 document.getElementById('btn-lobby-tutorial').addEventListener('click', () => {
   tutorialModal.classList.remove('hidden');
@@ -628,6 +706,9 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 renderer.domElement.addEventListener('pointermove', (e) => {
   if (state.isGameOver) return;
 
+  // Pelacakan ghost peletakan
+  updatePlacementGhost(e.clientX, e.clientY);
+
   // Detect horizontal swipe when not drawing wall or if using inspect tool
   if (state.activeTool !== 'wall' && e.buttons > 0) {
     const dx = e.clientX - swipeStartX;
@@ -648,6 +729,7 @@ renderer.domElement.addEventListener('pointermove', (e) => {
 });
 
 renderer.domElement.addEventListener('pointerup', (e) => {
+  hidePlacementGhost();
   if (state.activeTool === 'wall' && drawStart) {
     const pt = getGroundPoint(e.clientX, e.clientY);
     wallSystem.clearPreview();
@@ -748,7 +830,7 @@ function onReward(r) {
     // Hero XP (setiap kill)
     heroSystem.gainXp(Math.max(2, Math.round(r * 0.5)), (lvl, maxHp) => {
       eventBanner.textContent = `Hero naik ke level ${lvl}! Max HP ${maxHp}`;
-      sfx.playTone(520, 780, 0.3, 'triangle', 0.08);
+      sfx.heroLevelUp();
       updateHUD();
     });
   }
@@ -891,7 +973,13 @@ function animate(now) {
         state.coreHp = 0;
         state.isGameOver = true;
         const st = saveStats();
-        gameoverStats.textContent = `Bertahan sampai Wave ${state.wave} — Kills ${state.kills}, Gold ${state.goldEarned} (Best ${st.bestWave})`;
+        const el = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v; };
+        el('go-wave', state.wave);
+        el('go-kills', state.kills);
+        el('go-gold', state.goldEarned);
+        el('go-best', st.bestWave);
+        gameoverStats.textContent = `Bertahan sampai Wave ${state.wave}`;
+        sfx.gameOver();
         gameoverModal.classList.remove('hidden');
       }
       updateHUD();

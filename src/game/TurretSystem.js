@@ -191,6 +191,21 @@ export class TurretSystem {
     turret.fireRate = Math.max(0.12, turret.fireRate * 0.92);
     turret.totalSpent += cost;
     turret.group.scale.setScalar(1 + (turret.level - 1) * 0.08);
+    // Variasi skin: warna body berubah tiap level supaya tidak seragam
+    const body = turret.head.children[0];
+    if (body && body.material) {
+      const c = TURRET_CONFIGS[turret.type].color;
+      const r = (c >> 16 & 255) / 255;
+      const g = (c >> 8 & 255) / 255;
+      const b = (c & 255) / 255;
+      // naikkan brightness & geser hue sedikit per level
+      const boost = 0.15 * (turret.level - 1);
+      body.material.color.setRGB(
+        Math.min(1, r + boost),
+        Math.min(1, g + boost * 0.6),
+        Math.min(1, b + boost * 0.4)
+      );
+    }
   }
 
   removeTurret(turret) {

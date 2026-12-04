@@ -1,59 +1,106 @@
 import * as THREE from 'three';
 
 /**
- * Builds the flat 2D organic ground map with multiple structured dirt roads (no grid/boxes),
- * varied environment props, and an animated semi-3D Resource Core.
+ * Palet per tema map. Setiap tema mengubah warna tanah, jalan, dan aksesoris.
  */
-export function createWorld(scene) {
+const THEMES = {
+  forest: {
+    ground: '#365930',
+    groundBlobA: 'rgba(74, 118, 60, 0.22)',
+    groundBlobB: 'rgba(38, 62, 32, 0.25)',
+    road: 'rgba(132, 106, 74, 0.72)',
+    roadInner: 'rgba(162, 134, 96, 0.45)',
+    clearing: 'rgba(148, 120, 86, 0.85)',
+    trunk: 0x5c3a21,
+    leaf: 0x2d6a32,
+    rock: 0x64748b,
+    name: 'Forest'
+  },
+  desert: {
+    ground: '#d8b57a',
+    groundBlobA: 'rgba(196, 160, 110, 0.22)',
+    groundBlobB: 'rgba(170, 130, 85, 0.25)',
+    road: 'rgba(200, 170, 120, 0.6)',
+    roadInner: 'rgba(230, 205, 160, 0.35)',
+    clearing: 'rgba(210, 180, 130, 0.8)',
+    trunk: 0x9a7b4f,
+    leaf: 0x8a9a3a,
+    rock: 0xc2a878,
+    name: 'Desert'
+  },
+  snow: {
+    ground: '#cfd6df',
+    groundBlobA: 'rgba(200, 210, 225, 0.22)',
+    groundBlobB: 'rgba(170, 185, 205, 0.25)',
+    road: 'rgba(120, 135, 155, 0.55)',
+    roadInner: 'rgba(150, 165, 185, 0.35)',
+    clearing: 'rgba(150, 165, 185, 0.8)',
+    trunk: 0x4a3a2a,
+    leaf: 0x2f4f3a,
+    rock: 0xaebccb,
+    name: 'Snow'
+  }
+};
+
+export const THEME_KEYS = Object.keys(THEMES);
+
+/**
+ * Builds the flat 2D organic ground map with multiple structured dirt roads (no grid/boxes),
+ * varied environment props, and an animated semi-3D Resource Core. Supports themes.
+ */
+export function createWorld(scene, theme = 'forest') {
+  const themes = THEMES[theme] || THEMES.forest;
+
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 1024;
   const ctx = canvas.getContext('2d');
 
-  // Base organic grass
-  ctx.fillStyle = '#365930';
-  ctx.fillRect(0, 0, 1024, 1024);
+  const paintGround = () => {
+    // Base
+    ctx.fillStyle = themes.ground;
+    ctx.fillRect(0, 0, 1024, 1024);
 
-  for (let i = 0; i < 900; i++) {
-    const x = Math.random() * 1024;
-    const y = Math.random() * 1024;
-    const r = 8 + Math.random() * 34;
-    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(74, 118, 60, 0.22)' : 'rgba(38, 62, 32, 0.25)';
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
+    for (let i = 0; i < 900; i++) {
+      const x = Math.random() * 1024;
+      const y = Math.random() * 1024;
+      const r = 8 + Math.random() * 34;
+      ctx.fillStyle = Math.random() > 0.5 ? themes.groundBlobA : themes.groundBlobB;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
-  // Multiple structured organic roads leading to the center (5 radial/curved paths)
-  const roadCount = 5;
-  for (let r = 0; r < roadCount; r++) {
-    const baseAngle = (r / roadCount) * Math.PI * 2 + 0.3;
-    ctx.save();
-    ctx.strokeStyle = 'rgba(132, 106, 74, 0.72)';
-    ctx.lineWidth = 42;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(512, 512);
-    const midX = 512 + Math.cos(baseAngle + 0.18) * 240;
-    const midY = 512 + Math.sin(baseAngle + 0.18) * 240;
-    const endX = 512 + Math.cos(baseAngle) * 520;
-    const endY = 512 + Math.sin(baseAngle) * 520;
-    ctx.quadraticCurveTo(midX, midY, endX, endY);
-    ctx.stroke();
+    // Roads
+    for (let r = 0; r < 5; r++) {
+      const baseAngle = (r / 5) * Math.PI * 2 + 0.3;
+      ctx.save();
+      ctx.strokeStyle = themes.road;
+      ctx.lineWidth = 42;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(512, 512);
+      const midX = 512 + Math.cos(baseAngle + 0.18) * 240;
+      const midY = 512 + Math.sin(baseAngle + 0.18) * 240;
+      const endX = 512 + Math.cos(baseAngle) * 520;
+      const endY = 512 + Math.sin(baseAngle) * 520;
+      ctx.quadraticCurveTo(midX, midY, endX, endY);
+      ctx.stroke();
+      ctx.strokeStyle = themes.roadInner;
+      ctx.lineWidth = 18;
+      ctx.stroke();
+      ctx.restore();
+    }
 
-    // Inner lighter dirt track
-    ctx.strokeStyle = 'rgba(162, 134, 96, 0.45)';
-    ctx.lineWidth = 18;
-    ctx.stroke();
-    ctx.restore();
-  }
+    // Central clearing
+    const grad = ctx.createRadialGradient(512, 512, 30, 512, 512, 180);
+    grad.addColorStop(0, themes.clearing);
+    grad.addColorStop(1, themes.clearing.replace('0.85', '0').replace('0.8', '0'));
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 1024);
+  };
 
-  // Central dirt clearing
-  const grad = ctx.createRadialGradient(512, 512, 30, 512, 512, 180);
-  grad.addColorStop(0, 'rgba(148, 120, 86, 0.85)');
-  grad.addColorStop(1, 'rgba(148, 120, 86, 0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 1024, 1024);
+  paintGround();
 
   const groundTex = new THREE.CanvasTexture(canvas);
   const ground = new THREE.Mesh(
@@ -131,9 +178,9 @@ export function createWorld(scene) {
 
   // Varied perimeter props: swaying trees, rocks, bushes
   const swayObjects = [];
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2d6a32, roughness: 0.85 });
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: themes.trunk, roughness: 0.9 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: themes.leaf, roughness: 0.85 });
+  const rockMat = new THREE.MeshStandardMaterial({ color: themes.rock, roughness: 0.9 });
 
   for (let i = 0; i < 40; i++) {
     const angle = (i / 40) * Math.PI * 2 + Math.random() * 0.2;
@@ -166,6 +213,21 @@ export function createWorld(scene) {
 
   return {
     ground,
+    setTheme(newTheme) {
+      const t = THEMES[newTheme];
+      if (!t) return;
+      themes.ground = t.ground;
+      themes.groundBlobA = t.groundBlobA;
+      themes.groundBlobB = t.groundBlobB;
+      themes.road = t.road;
+      themes.roadInner = t.roadInner;
+      themes.clearing = t.clearing;
+      trunkMat.color.setHex(t.trunk);
+      leafMat.color.setHex(t.leaf);
+      rockMat.color.setHex(t.rock);
+      paintGround();
+      groundTex.needsUpdate = true;
+    },
     update(dt, elapsed) {
       crystalMesh.rotation.y += dt * 1.2;
       crystalMesh.position.y = 2.1 + Math.sin(elapsed * 2.5) * 0.16;

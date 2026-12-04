@@ -310,8 +310,13 @@ M5 — Meta & Longevity (achievement, prestige, n, mods): ID 901-999+
 - [x] F-088/089/090 hero XP + leveling (kenaikan max HP per level), ditampilkan di HUD
 - [x] L-166 achievement system (8 achievement, persisted localStorage, toast + sfx)
 - [x] K-155 chunk warning diatasi (vite.config chunkSizeWarningLimit) — build bersih
+- [x] UI/UX: tukar posisi sidebar (senjata kiri, bangunan kanan); label diperbaiki; status banner jadi popup tengah
+- [x] Ikon SVG custom penuh (tanpa emoji) untuk semua tool/HUD/hero/target
+- [x] Audio rombak: master limiter, lowpass hangat, envelope halus, volume lebih rendah, ambient + musik procedural lembut
+- [x] Lobby ramai & hidup: badge versi, marquee monster, section kesulitan/lokasi, rekor terbaik, CTA gradasi
+- [x] Game-over ramai: skull, statistik (wave/kills/gold/terbaik), nisan animasi, pesan dramatis
 - [ ] I-128 tutorial in-world
 - [ ] N-180/181 mode gameplay tambahan (survive/campaign)
 - [ ] D-066 flyer/anti-air
-- [ ] G-097 multiple maps
-- [ ] G-099 day/night cycle
+- [ ] G-097 multiple maps (theme sudah, map berbeda belum)
+- [ ] G-099 day/night cycle (belum di-wire)
