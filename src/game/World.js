@@ -44,10 +44,25 @@ const THEMES = {
 
 export const THEME_KEYS = Object.keys(THEMES);
 
-/**
- * Builds the flat 2D organic ground map with multiple structured dirt roads (no grid/boxes),
- * varied environment props, and an animated semi-3D Resource Core. Supports themes.
- */
+// Layout jalan berbeda per map: 0=radial 5 jalur, 1=cross+diagonal, 2=ring+radial
+const ROAD_LAYOUTS = {
+  forest: {
+    count: 5,
+    curve: 0.18,
+    ring: false
+  },
+  desert: {
+    count: 4,
+    curve: 0.05,
+    ring: true
+  },
+  snow: {
+    count: 6,
+    curve: 0.3,
+    ring: false
+  }
+};
+
 export function createWorld(scene, theme = 'forest') {
   const themes = THEMES[theme] || THEMES.forest;
 
@@ -71,20 +86,30 @@ export function createWorld(scene, theme = 'forest') {
       ctx.fill();
     }
 
-    // Roads
-    for (let r = 0; r < 5; r++) {
-      const baseAngle = (r / 5) * Math.PI * 2 + 0.3;
+    // Roads — mengikuti layout tiap map
+    const layout = ROAD_LAYOUTS[theme] || ROAD_LAYOUTS.forest;
+    const roadCount = layout.count;
+    for (let r = 0; r < roadCount; r++) {
+      const baseAngle = (r / roadCount) * Math.PI * 2 + 0.3;
       ctx.save();
       ctx.strokeStyle = themes.road;
       ctx.lineWidth = 42;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(512, 512);
-      const midX = 512 + Math.cos(baseAngle + 0.18) * 240;
-      const midY = 512 + Math.sin(baseAngle + 0.18) * 240;
-      const endX = 512 + Math.cos(baseAngle) * 520;
-      const endY = 512 + Math.sin(baseAngle) * 520;
-      ctx.quadraticCurveTo(midX, midY, endX, endY);
+      if (layout.ring) {
+        // Ring: jalan melingkar di sekitar inti
+        const ringR = 200 + (r % 2) * 70;
+        const a0 = baseAngle;
+        ctx.arc(512, 512, ringR, a0, a0 + 1.6);
+      } else {
+        const curvature = layout.curve;
+        const midX = 512 + Math.cos(baseAngle + curvature) * 240;
+        const midY = 512 + Math.sin(baseAngle + curvature) * 240;
+        const endX = 512 + Math.cos(baseAngle) * 520;
+        const endY = 512 + Math.sin(baseAngle) * 520;
+        ctx.quadraticCurveTo(midX, midY, endX, endY);
+      }
       ctx.stroke();
       ctx.strokeStyle = themes.roadInner;
       ctx.lineWidth = 18;

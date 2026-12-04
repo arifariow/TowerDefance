@@ -322,8 +322,115 @@ M5 — Meta & Longevity (achievement, prestige, n, mods): ID 901-999+
 - [x] Icon income (SVG emas) di tombol bangunan + harga terpisah
 - [x] Tooltip statistik saat hover item sidebar (DMG/range/income/HP) — mengikuti kursor, mencegah overflow layar
 - [x] Presisi klik inspect: sekarang memilih entitas terdekat (turret/bangunan/tembok) bukan first-found
-- [ ] I-128 tutorial in-world
-- [ ] N-180/181 mode gameplay tambahan (survive/campaign)
-- [ ] D-066 flyer/anti-air
-- [ ] G-097 multiple maps (theme sudah, map berbeda belum)
-- [ ] G-099 day/night cycle (belum di-wire)
+- [x] D-066 flyer/anti-air: zombie terbang baru (flyer) mengabaikan tembok/bangunan, sayap animasi, menukik ke inti; turret Anti-Air baru (targetkan flyer duluan)
+- [x] Overlay kontekstual per POV: War=penanda monster merah, Defense=HP menara/tembok/inti hijau, Resource=income per gedung emas
+- [x] G-099 day/night cycle: langit/fog/cahaya berubah (siklus 180s), indikator fase ☀/🌇/☾/🌅 di HUD, fog menyesuaikan jarak kamera (tidak menutupi map saat zoom)
+- [x] Zombie AI naik: pilih tembok terlemah (HP rendah), variasi kecepatan per zombie, lebih agresif di malam (+25% speed), flyer tetap mengabaikan penghalang
+- [x] I-128 tutorial in-world: urutan hint scripted (dismissible) saat pertama main, tersimpan di localStorage
+- [x] Event system diperluas: kategori eksplisit good/disaster/risk/debuff (baru: Serangan Massal, Gempa, Wabah, Sabotase, Perbaikan Gratis, Stimulan); banner berwarna per kategori + suara sesuai (baik/buruk)
+- [x] Hero bisa melompati pagar/tembok (parabola, suara lompat)
+- [x] Gaya visual organik "blender": semua unit (zombie, turret, bangunan, hero, tembok) dari box/kotak → sphere/cylinder/kubah membulat
+- [x] Upgrade = NAMBAH AKSESORIS bilebukan membesar: turret (level2=cincin emas, 3=piringan, 4=antena, 5+=stud), bangunan (2=ornamen atap, 3=piringan emas, 4+=aura cahaya); animasi bob/rotasi lembut; dispose aksesoris saat hapus/sell (anti-memory-leak)
+- [x] G-097 multi-map: tiap tema punya layout jalan berbeda (Hutan=5 radial, Gurun=4 + ring, Salju=6 melengkung); spawn zombie menyesuaikan jumlah jalur
+- [x] N-180 mode Survive: pilihan di lobby, label "Survive" di HUD, bonus emas tiap 5 wave (bertahan = makin kaya)
+- [x] Hardening anti-layar-putih: global error boundary + unhandledrejection → overlay pesan + tombol reload; fallback WebGL dengan pesan jelas; rebuild dist fresh (penyebab layar putih = dist stale/cache)
+- [x] Debug deep-dive & perbaikan:
+  - BUG KRITIS: bonus mode Survive memicu tiap frame (gold meledak) → kini hanya sekali per wave (lastSurviveBonus)
+  - BUG: checkAchievements parse localStorage tiap frame → cache (achCache)
+  - BUG: overlay War di-rebuild selalu tiap 0.25s → kini hanya saat jumlah zombie berubah
+  - BUG: onEarthquake/onFreeRepair/repair-all tidak reset warna bangunan → tint simpan origHex + repaintBuildings()
+  - BUG: restart tidak reset lastSurviveBonus/timeOfDay/povLabels/ghost → sudah dibersihkan
+- [ ] N-181 campaign multi-misi (story) — struktur lobby sudah siap
+
+## M6 — Persiapan Konten (item baris, tidak dihitung sebagai progres game)
+- [ ] N-182 peta world-map/wave-select: node (1-40) dengan unlock bertahap, distribusi reward per node
+- [ ] N-183 profil pemain: nama, jam main, preferensi kesulitan, skin hero yang bisa dibuka
+- [ ] N-184 inventory: item consumable (medkit, repair pack, gold boost, freeze), dipakai via hotkey
+- [ ] N-185 hero skins: 5 varian visual (warna, helm, cape) dibuka via achievement/kills/wave
+- [ ] N-186 battle-pass musiman: 30 tier, reward (gold, skin, item, badge), reset bulanan
+- [ ] N-187 shop: beli item/skin dengan gold hasil main (keep agar ada tujuan menyimpan gold)
+- [ ] N-188 daily quest: 3 quest harian (bangun 5 tembok, bunuh 100 zombie, menang 3 wave) + bonus
+- [ ] N-189 social leaderboard: best wave / total kills global (localStorage + opsional JSON server)
+
+## M7 — Heroes & Units lanjutan
+- [ ] N-190 hero ke-2: Tank (HP tinggi, serangan lambat, knockback, shield skill)
+- [ ] N-191 hero ke-3: Mage (area damage, pemanggil minion, buff turret)
+- [ ] N-192 hero skill tree: 3 branch (Attack/Defense/Support), 5 node tiap branch, unlock dengan XP
+- [ ] N-193 hero ultimate: meter yang terisi dari kills, 3 ultimate unik
+- [ ] N-194 unit summon: pet (dog turret pixie, golem) yang ikut bertarung, dibeli sebagai helper
+- [ ] N-195 tower tier baru: Railgun (pierce), Tesla (chain), Slow-field (area slow), Mine (melee)
+- [ ] N-196 evolution: turret bisa "evolve" ke varian kuat sekali tiap game (1x per turret)
+- [ ] N-197 hero equipment: 3 slot (weapon/armor/artifact) dengan stat + visual aksesoris
+
+## M8 — Enemies & Bosses
+- [ ] N-198 boss baru: "The Herald" (teleport, summon minion, shield phase)
+- [ ] N-199 boss baru: "Kraken Core" (multi-arm, serangan area, regenerasi)
+- [ ] N-200 elite modifier: zombie elite (Regen/Bloodlust/Exploder/Armor) muncul sejak wave 15
+- [ ] N-201 enemy status resist: fire/ice/acid resist per tipe, membuat komposisi deck lebih penting
+- [ ] N-202 enemy evolution: zombie bisa "mutasi" di tengah wave (speed+HP naik, warna berubah)
+- [ ] N-203 swarm boss: kawanan ratusan zombie kecil yang menyerbu (stress test performa)
+
+## M9 — Economy & Meta
+- [ ] N-204 bank system: simpan gold dengan bunga (risiko bank dijarah saat night)
+- [ ] N-205 trade: tukar resource (gold ↔ materials) dengan rasio fluktuatif per wave
+- [ ] N-206 prestige: reset progres demi multiplier permanen (materials x2, start gold naik)
+- [ ] N-207 materials: resource kedua (batu/kayu/logam) dari zombie drop, dipakai upgrade tier tinggi
+- [ ] N-208 global upgrades: tech tree permanen (research lab) di luar match
+
+## M10 — Audio & Feel
+- [ ] N-209 adaptive music: intensitas naik saat wave boss, mereda saat tenang (crossfade)
+- [ ] N-210 voice lines: komentar hero (nilai, kalah, membunuh boss) — TTS/recorded
+- [ ] N-211 3D spatial audio: posisi suara mengikuti dunia (panning)
+- [ ] N-212 hit-stop: micro-freeze 40ms saat kill penting (juicy feel)
+- [ ] N-213 particle upgrade: darah/pecahan/bara per tipe zombie, trail untuk projectile
+
+## M11 — Dunia & Narasi
+- [ ] N-214 lore: tiap map punya intro cutscene singkat (paragraf + ilustrasi)
+- [ ] N-215 daily event: rotasi event khusus tiap hari (double gold, boss rush, frost storm)
+- [ ] N-216 weather: hujan/salju/angin sebagai lapisan visual + efek kecil (darah lebih lambat, dll.)
+- [ ] N-217 biome bonus: tiap map kasih buff unik (Hutan=income +10%, Gurun=fire dmg, Salju=slow)
+- [ ] N-218 cinematics: slow-mo saat kill terakhir wave + zoom dramatis
+
+## M12 — Performa & Kualitas
+- [ ] N-219 object pooling: reuse mesh zombie/projectile (hemat GC)
+- [ ] N-220 LOD: mesh detail turun untuk zombie jauh / small viewport
+- [ ] N-221 frustum culling manual untuk overlay POV (hanya entitas dalam layar)
+- [ ] N-222 asset lazy-load: tema map dimuat saat dibutuhkan (bukan semua sekaligus)
+- [ ] N-223 compressed textures/geometri: kurangi bundle size (154->~120KB gzip)
+- [ ] N-224 offline PWA: service worker, bisa main tanpa koneksi, update manual
+- [ ] N-225 save auto: autosave setiap 30s + tombol manual, multi-slot
+
+## M13 — Networking & Platform (opsional, roadmap panjang)
+- [ ] N-226 co-op 2p split-screen local (X pengendali, 1 keyboard)
+- [ ] N-227 online co-op via WebSocket (node server atau peerjs)
+- [ ] N-228 achievement sync ke cloud (Supabase/Firebase) — diblokir tanpa credential, tunggu user
+- [ ] N-229 export ke mobile (vite build + capacitor) — layar sentuh input
+- [ ] N-230 monetisasi opsional: reward iklan untuk revive (diblokir, hanya jika diminta user)
+
+## M14 — Polish & Quality-of-Life
+- [ ] N-231 hotkey lengkap: 1-9 pilih tool, Q/E rotasi, Space pause, M mute, B upgrade cepat
+- [ ] N-232 command queue hero: right-click move/attack priority, shift-queue
+- [ ] N-233 spectate mode: menonton AI (demo/attract mode) saat idle
+- [ ] N-234 replay system: simpan input selama match, bisa diputar ulang
+- [ ] N-235 custom map editor: tambah rintangan, tentukan spawn, save ke JSON
+- [ ] N-236 accessibility: dyslexia font, kontras tinggi, colorblind mode, subtitle
+- [ ] N-237 lokalisasi: bahasa Inggris penuh (switch EN/ID)
+- [ ] N-238 stats lanjutan: DPS per turret, ekonometri, breakdown
+- [ ] N-239 tutorial wizard interaktif (pointer click-through, bukan cuma hint)
+- [ ] N-240 onboarding: skippable, ringkas, dengan reward kecil di akhir
+- [ ] N-241 pause menu kaya: settings (volume, grafis, kualitas shadow), credits
+- [ ] N-242 low-power mode: turunkan render scale, matikan shadow, untuk laptop
+- [ ] N-243 auto-quality: deteksi FPS, sesuaikan detail otomatis
+- [ ] N-244 error log viewer: menu yang menampilkan error terakhir + copy
+- [ ] N-245 back to top: tombol reset kamera ke preset POV awal
+
+## M15 — Konten Siklus (keep-alive)
+- [ ] N-246 weekly challenge: modifier acak (x10 speed, hanya frost, dll.), hadiah khusus
+- [ ] N-247 endless gauntlet: wave infinit dengan scaling tajam, leaderboard khusus
+- [ ] N-248 boss rush mode: hadapi deretan boss tanpa minion
+- [ ] N-249 scenario packs: DLC cerita (Hutan Misteri, Gurun Terkutuk, Salju Abadi)
+- [ ] N-250 reference/achievement yang lebih dalam: 30+ daftar lengkap
+
+## Nota
+- Semua item tetap P0-P3, tidak semuanya harus selesai; roadmap ini jadi peta pilihan.
+- Revisi roadmap markah checkbox. Item yang belum dikerjakan tetap terdaftar untuk dipilih nanti.

@@ -62,22 +62,24 @@ export class WallSystem {
     const angle = -Math.atan2(end.z - start.z, end.x - start.x);
 
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
-    const wallMesh = new THREE.Mesh(new THREE.BoxGeometry(len, WALL_HEIGHT, WALL_THICKNESS), wallMat);
+    // Tembok organik: silinder membulat (seperti kayu gelondong / batu licin)
+    const wallMesh = new THREE.Mesh(new THREE.CylinderGeometry(WALL_THICKNESS / 2, WALL_THICKNESS / 2, len, 10), wallMat);
+    wallMesh.rotation.z = Math.PI / 2;
     wallMesh.position.y = WALL_HEIGHT / 2;
     wallMesh.castShadow = true;
     wallMesh.receiveShadow = true;
     group.add(wallMesh);
 
-    // End pillars for semi-3D detail
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
-    const pillarGeo = new THREE.BoxGeometry(0.8, WALL_HEIGHT + 0.25, 0.8);
-    const p1 = new THREE.Mesh(pillarGeo, pillarMat);
-    p1.position.set(-len / 2, (WALL_HEIGHT + 0.25) / 2, 0);
-    p1.castShadow = true;
-    const p2 = new THREE.Mesh(pillarGeo, pillarMat);
-    p2.position.set(len / 2, (WALL_HEIGHT + 0.25) / 2, 0);
-    p2.castShadow = true;
-    group.add(p1, p2);
+    // End caps bulat (kubah)
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
+    const capGeo = new THREE.SphereGeometry(WALL_THICKNESS / 2, 8, 6);
+    const c1 = new THREE.Mesh(capGeo, capMat);
+    c1.position.set(-len / 2, WALL_HEIGHT / 2, 0);
+    c1.castShadow = true;
+    const c2 = new THREE.Mesh(capGeo, capMat);
+    c2.position.set(len / 2, WALL_HEIGHT / 2, 0);
+    c2.castShadow = true;
+    group.add(c1, c2);
 
     group.position.set((start.x + end.x) / 2, 0, (start.z + end.z) / 2);
     group.rotation.y = angle;

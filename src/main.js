@@ -11,6 +11,25 @@ import { EconomySystem, ECONOMY_CONFIGS } from './game/EconomySystem.js';
 import { sfx } from './game/SoundFX.js';
 import { ICONS } from './game/Icons.js';
 
+// ===== Error boundary: cegah layar putih =====
+window.addEventListener('error', (e) => {
+  showFatalOverlay(`JavaScript Error: ${e.message}`);
+});
+window.addEventListener('unhandledrejection', (e) => {
+  showFatalOverlay(`Promise Rejection: ${e.reason && e.reason.message ? e.reason.message : e.reason}`);
+});
+function showFatalOverlay(msg) {
+  if (document.getElementById('fatal-overlay')) return;
+  const ov = document.createElement('div');
+  ov.id = 'fatal-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:#0b1220;color:#f8fafc;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;font-family:system-ui,sans-serif;padding:24px;text-align:center;gap:12px';
+  ov.innerHTML = `<div style="font-size:40px">⚠️</div>
+    <div style="font-size:18px;font-weight:800">Terjadi kesalahan</div>
+    <div style="font-size:13px;color:#94a3b8;max-width:480px;word-break:break-word">${msg}</div>
+    <button onclick="location.reload()" style="background:#3b82f6;border:none;color:#fff;padding:10px 20px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer">Muat Ulang</button>`;
+  document.body.appendChild(ov);
+}
+
 const container = document.getElementById('game-container');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x14181f);
@@ -19,7 +38,15 @@ scene.fog = new THREE.Fog(0x14181f, 45, 85);
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 150);
 const camCtrl = new CameraController(camera);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = (() => {
+  try {
+    const r = new THREE.WebGLRenderer({ antialias: true });
+    return r;
+  } catch (err) {
+    showFatalOverlay(`WebGL tidak tersedia di perangkat ini. ${err.message}`);
+    throw err;
+  }
+})();
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
@@ -127,7 +154,9 @@ const state = {
   kills: 0,
   goldEarned: 0,
   timeOfDay: 0,
-  dayNight: true
+  dayNight: true,
+  mode: 'campaign',   // 'campaign' | 'survive'
+  lastSurviveBonus: 0, // cegah bonus survive berulang tiap frame
 };
 
 // DOM Elements
@@ -320,8 +349,11 @@ const ACHIEVEMENTS = {
   turrets_10: { id: 'turrets_10', name: 'Benteng', desc: 'Pasang 10 turret', icon: 'laser', check: () => turretSystem.turrets.length >= 10 },
 };
 const ACH_KEY = 'towerdefance_ach_v1';
+let achCache = null;
 function loadAch() {
-  try { return JSON.parse(localStorage.getItem(ACH_KEY)) || []; } catch { return []; }
+  if (achCache) return achCache;
+  try { achCache = JSON.parse(localStorage.getItem(ACH_KEY)) || []; } catch { achCache = []; }
+  return achCache;
 }
 function unlockedAch(id) {
   return loadAch().includes(id);
@@ -337,7 +369,10 @@ function checkAchievements() {
       sfx.achievement();
     }
   }
-  if (changed) localStorage.setItem(ACH_KEY, JSON.stringify(unlocked));
+  if (changed) {
+    achCache = unlocked;
+    localStorage.setItem(ACH_KEY, JSON.stringify(unlocked));
+  }
 }
 
 function updateHUD() {
@@ -348,8 +383,15 @@ function updateHUD() {
   coreHpText.textContent = `${Math.max(0, Math.ceil(state.coreHp))}/${state.maxCoreHp}`;
   const coreCost = Math.round(80 * Math.pow(1.45, state.coreLevel - 1));
   btnUpgCore.textContent = `Core + ($${coreCost})`;
-  waveEl.textContent = `Wave ${state.wave} / 99999`;
+  waveEl.textContent = `Wave ${state.wave} / 99999` + (state.mode === 'survive' ? ' · Survive' : '');
   if (killEl) killEl.textContent = `☠ ${state.kills}`;
+  const dpEl = document.getElementById('dayphase');
+  if (dpEl) {
+    const t = state.timeOfDay;
+    // siang 0..0.25, senja 0.25..0.5, malam 0.5..0.75, subuh 0.75..1
+    const phase = t < 0.25 ? '☀' : t < 0.5 ? '🌇' : t < 0.75 ? '☾' : '🌅';
+    dpEl.textContent = phase;
+  }
   btnNextWave.disabled = state.waveActive || state.isGameOver;
   btnNextWave.textContent = state.waveActive ? 'Fighting...' : 'Start';
 
@@ -454,7 +496,7 @@ btnTutorial.addEventListener('click', () => tutorialModal.classList.remove('hidd
 btnCloseTutorial.addEventListener('click', () => tutorialModal.classList.add('hidden'));
 
 let difficulty = 'normal';
-// Apply visual theme + mechanical difficulty multipliers
+// Visual theme + mechanical difficulty multipliers
 function applyDifficulty() {
   const cfg = DIFFICULTY[difficulty];
   scene.background = new THREE.Color(cfg.sky);
@@ -465,6 +507,39 @@ function applyDifficulty() {
   state.gold = cfg.startGold;
   state.goldEarned = 0;
   updateHUD();
+}
+
+// ===== Day / Night (G-099) =====
+const DAY_SKY = new THREE.Color(0x87b5e0);
+const NIGHT_SKY = new THREE.Color(0x0a0f1c);
+const DAY_FOG = new THREE.Color(0xb8cfe0);
+const NIGHT_FOG = new THREE.Color(0x0a0f1c);
+function applyDayNight() {
+  const t = state.timeOfDay;
+  // kurva siang-malam: 0&1=siang, 0.5=malam
+  const night = Math.sin(t * Math.PI); // 0 di siang, 1 di malam
+  const cfg = DIFFICULTY[difficulty];
+
+  // Sky/fog lerp antara siang & malam
+  const dayAmount = 1 - night;
+  const sky = DAY_SKY.clone().lerp(NIGHT_SKY, night);
+  scene.background = sky;
+  scene.fog.color.copy(DAY_FOG.clone().lerp(NIGHT_FOG, night));
+  // FOG JANGAN menutupi map: atur near/far berdasarkan jarak kamera ke target,
+  // sehingga zoom out tetap melihat map (fog jauh), zoom in tidak kabur dekat.
+  const camDist = camera.position.distanceTo(camCtrl.targetLookAt.clone().add(camCtrl.panOffset));
+  scene.fog.near = Math.max(18, camDist * 0.7);
+  scene.fog.far = Math.max(50, camDist * 1.9);
+
+  // Cahaya
+  const minAmbient = cfg.ambient * 0.35;
+  ambientLight.intensity = minAmbient + (cfg.ambient - minAmbient) * dayAmount;
+  dirLight.intensity = 0.35 + 0.75 * dayAmount;
+  dirLight.color.setRGB(
+    1.0,
+    0.92 + 0.08 * dayAmount,
+    0.85 + 0.15 * dayAmount
+  );
 }
 
 document.querySelectorAll('.weapon-btn[data-diff]').forEach((btn) => {
@@ -482,14 +557,27 @@ document.querySelectorAll('.weapon-btn[data-theme]').forEach((btn) => {
     btn.classList.add('active');
     theme = btn.dataset.theme;
     world.setTheme(theme);
+    // Set jumlah jalur spawn zombie sesuai layout map
+    const layoutCount = { forest: 5, desert: 4, snow: 6 }[theme] || 5;
+    zombieSystem.roadCount = layoutCount;
+  });
+});
+
+document.querySelectorAll('.weapon-btn[data-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.weapon-btn[data-mode]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.mode = btn.dataset.mode;
   });
 });
 
 document.getElementById('btn-play-lobby').addEventListener('click', () => {
   lobbyModal.classList.add('hidden');
   state.gold = DIFFICULTY[difficulty].startGold;
+  zombieSystem.roadCount = { forest: 5, desert: 4, snow: 6 }[theme] || 5;
   sfx.startAmbient();
   sfx.startMusic();
+  showTutorialHint();
   updateHUD();
 });
 
@@ -532,15 +620,8 @@ document.getElementById('btn-repair-all').addEventListener('click', () => {
   // Reparasi bangunan economy juga
   for (const b of economySystem.buildings) {
     b.hp = b.maxHp;
-    for (const mat of b.mats) {
-      const c = mat.color.getHex();
-      mat.color.setRGB(
-        (c >> 16 & 255) / 255,
-        (c >> 8 & 255) / 255,
-        (c & 255) / 255
-      );
-    }
   }
+  repaintBuildings();
   sfx.build();
   eventBanner.textContent = 'Semua tembok & bangunan diperbaiki!';
   updateHUD();
@@ -821,10 +902,14 @@ document.getElementById('btn-restart').addEventListener('click', () => {
   state.speed = 1;
   state.kills = 0;
   state.goldEarned = 0;
+  state.lastSurviveBonus = 0;
+  state.timeOfDay = 0;
   btnSpeed.textContent = 'x1';
   btnSpeed.style.background = '';
   btnPause.style.background = '';
   eventSystem.activeBuffs = {};
+  clearPovLabels();
+  hidePlacementGhost();
   gameoverModal.classList.add('hidden');
   closeInspector();
   updateHUD();
@@ -880,6 +965,131 @@ window.addEventListener('keydown', (e) => {
     const btn = document.querySelector(`.tool-btn[data-tool="${KEY_TOOL[k]}"]`);
     if (btn) btn.click();
   }
+});
+
+// ===== Overlay kontekstual per POV =====
+// War: penanda monster (merah). Defense: HP menara/barrier/base (hijau). Resource: income per bangunan (emas).
+// Implementasi: sprites 3D (Sprite) dengan teks canvas, di-update sesuai POV aktif.
+let povLabels = [];
+const povLabelPool = [];
+
+function getPovLabel() {
+  const existing = povLabelPool.pop();
+  if (existing) {
+    existing.visible = true;
+    return existing;
+  }
+  const canvas = document.createElement('canvas');
+  canvas.width = 96;
+  canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, sizeAttenuation: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(2.2, 0.75, 1);
+  scene.add(sprite);
+  return { sprite, canvas, ctx, tex, mat };
+}
+
+function clearPovLabels() {
+  for (const l of povLabels) {
+    l.sprite.visible = false;
+    povLabelPool.push(l);
+  }
+  povLabels = [];
+}
+
+function drawLabel(l, text, color) {
+  const { ctx, canvas, tex, mat } = l;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.font = 'bold 15px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+  ctx.lineWidth = 4;
+  ctx.strokeText(text, 48, 16);
+  ctx.fillStyle = color;
+  ctx.fillText(text, 48, 16);
+  tex.needsUpdate = true;
+  mat.opacity = 0.95;
+}
+
+function buildPovOverlay() {
+  clearPovLabels();
+  const pov = camCtrl.currentPov;
+  const labelAt = (pos, text, color, yOff = 2.0) => {
+    const l = getPovLabel();
+    drawLabel(l, text, color);
+    l.sprite.position.set(pos.x, yOff, pos.z);
+    povLabels.push(l);
+  };
+
+  if (pov === 'war') {
+    // Penanda monster (merah)
+    for (const z of zombieSystem.zombies) {
+      labelAt(z.group.position, '☠', '#ef4444', 2.6);
+    }
+  } else if (pov === 'defense') {
+    // HP menara / barrier / base (hijau)
+    for (const t of turretSystem.turrets) {
+      const pct = Math.round((t.hp / t.maxHp) * 100);
+      labelAt(t.group.position, `${t.name} ${pct}%`, '#4ade80', 1.6);
+    }
+    for (const w of wallSystem.segments) {
+      const pct = Math.round((w.hp / w.maxHp) * 100);
+      labelAt(w.group.position, `Tembok ${pct}%`, '#86efac', 1.4);
+    }
+    const corePct = Math.round((state.coreHp / state.maxCoreHp) * 100);
+    labelAt(new THREE.Vector3(0, 0, 0), `INTI ${corePct}%`, '#38bdf8', 3.4);
+  } else if (pov === 'resource') {
+    // Pendapatan per bangunan (emas)
+    for (const b of economySystem.buildings) {
+      if (b.level > 1) {
+        labelAt(b.group.position, `+${b.income}/s Lv${b.level}`, '#fbbf24', 1.7);
+      } else {
+        labelAt(b.group.position, `+${b.income}/s`, '#fbbf24', 1.7);
+      }
+    }
+  }
+}
+
+// Panggil saat POV berubah
+function refreshPovOverlay() {
+  buildPovOverlay();
+}
+const _origSetPov = camCtrl.setPov.bind(camCtrl);
+camCtrl.setPov = (pov) => {
+  _origSetPov(pov);
+  refreshPovOverlay();
+};
+
+// ===== In-world tutorial hint (I-128) =====
+const tutorialHint = document.getElementById('tutorial-hint');
+const tutorialHintText = document.getElementById('tutorial-hint-text');
+const tutorialHintClose = document.getElementById('tutorial-hint-close');
+const TUTORIAL_KEY = 'towerdefance_tutorial_v1';
+const TUTORIAL_STEPS = [
+  'Bangun Tembok (kiri atas) & seret di tanah untuk menghalangi zombie.',
+  'Pasang Turret di balik tembok — senjata ada di sidebar kiri.',
+  'Bangunan (kanan) menghasilkan emas per detik, tapi bisa diserang zombie.',
+  'Ganti kamera: War (lihat musuh), Defense (lihat HP), Resource (lihat income).',
+  'Scroll untuk zoom, klik kanan untuk geser kamera. Semoga bertahan!'
+];
+let tutorialStep = 0;
+function showTutorialHint() {
+  if (localStorage.getItem(TUTORIAL_KEY)) return;
+  if (tutorialStep >= TUTORIAL_STEPS.length) {
+    localStorage.setItem(TUTORIAL_KEY, '1');
+    tutorialHint.classList.add('hidden');
+    return;
+  }
+  tutorialHintText.textContent = TUTORIAL_STEPS[tutorialStep];
+  tutorialHint.classList.remove('hidden');
+}
+tutorialHintClose.addEventListener('click', () => {
+  tutorialStep += 1;
+  tutorialHint.classList.add('hidden');
+  setTimeout(showTutorialHint, 1500);
 });
 
 // ----- Mini-map -----
@@ -950,6 +1160,8 @@ function drawMiniMap() {
 let lastTime = performance.now();
 let elapsed = 0;
 let incomeAccum = 0;
+let povOverlayTimer = 0;
+let lastPovZombieCount = -1;
 
 function animate(now) {
   requestAnimationFrame(animate);
@@ -964,6 +1176,26 @@ function animate(now) {
   effectsSystem.update(dt);
   effectsSystem.computeShake();
   drawMiniMap();
+
+  // ===== Day / Night cycle (G-099) =====
+  // Satu siklus penuh = 180 detik. state.timeOfDay 0..1 (0=siang, 0.5=malam).
+  if (!state.paused && !state.isGameOver) {
+    state.timeOfDay = (state.timeOfDay + dt / 180) % 1;
+    applyDayNight();
+  }
+  // Refresh overlay POV (war) tiap ~0.25s — hanya jika jumlah zombie berubah (hemat)
+  povOverlayTimer -= rawDt;
+  if (povOverlayTimer <= 0) {
+    povOverlayTimer = 0.25;
+    if (camCtrl.currentPov === 'war') {
+      if (zombieSystem.zombies.length !== lastPovZombieCount) {
+        lastPovZombieCount = zombieSystem.zombies.length;
+        buildPovOverlay();
+      }
+    } else if (camCtrl.currentPov === 'defense' || camCtrl.currentPov === 'resource') {
+      buildPovOverlay();
+    }
+  }
   if (invalidRingTimer > 0) {
     invalidRingTimer -= rawDt;
     if (invalidRingTimer <= 0) invalidRing.visible = false;
@@ -981,6 +1213,10 @@ function animate(now) {
   const zombieOpts = {
     speedMult: (DIFFICULTY[difficulty].enemySpeedMult) * (eventSystem.getBuff('zombieSpeed') ? 1.25 : 1)
   };
+  // Zombie lebih agresif di malam
+  zombieSystem.nightFactor = 1 + Math.sin(state.timeOfDay * Math.PI) * 0.25;
+  // Wabah: damage zombie naik
+  zombieSystem.extraDmgMult = eventSystem.getBuff('zombieDmg') ? 1.3 : 1;
   // Iron Walls: reduce wall damage taken
   wallSystem.dmgReductionMult = eventSystem.getBuff('wallIron') ? 0.5 : null;
 
@@ -1020,6 +1256,37 @@ function animate(now) {
     turretSystem.update(dt, onReward, turretOpts);
     heroSystem.update(dt, onReward, heroOpts);
 
+    // Animasi aksesoris upgrade (bob/rotasi kecil)
+    const tAcc = elapsed * 2;
+    for (const t of turretSystem.turrets) {
+      if (t._accAntenna) t._accAntenna.position.y = 1.5 + Math.sin(tAcc) * 0.06;
+      if (t._accRing) t._accRing.rotation.y += dt * 1.2;
+      if (t._accPlate) t._accPlate.rotation.y += dt * 0.8;
+    }
+    for (const b of economySystem.buildings) {
+      if (b._accGlow) b._accGlow.position.y = 2.5 + Math.sin(tAcc + (b.x || 0)) * 0.12;
+      if (b._accPlate) b._accPlate.rotation.y += dt * 0.6;
+    }
+
+// Repaint warna bangunan ke asli (setelah damage/repair)
+function repaintBuildings() {
+  for (const b of economySystem.buildings) {
+    for (const mat of b.mats) {
+      const hex = mat.userData?.origHex;
+      if (hex) mat.color.setHex(hex);
+    }
+  }
+}
+function resetBuildingColorOrigins() {
+  for (const b of economySystem.buildings) {
+    for (const mat of b.mats) {
+      if (mat.userData && mat.userData.origHex === undefined) {
+        mat.userData.origHex = mat.color.getHex();
+      }
+    }
+  }
+}
+
     eventSystem.update(dt, state.waveActive, {
       negativeBias: DIFFICULTY[difficulty].negativeBias,
       onGold: (amt) => earnGold(amt),
@@ -1046,13 +1313,61 @@ function animate(now) {
         }
       },
       onSpawnAmbush: () => zombieSystem.spawnAmbush(),
+      onMassAmbush: () => {
+        for (let i = 0; i < 10; i++) {
+          zombieSystem.spawnQueue.push(i % 3 === 0 ? 'runner' : 'normal');
+        }
+        zombieSystem.spawnTimer = Math.min(zombieSystem.spawnTimer, 0.12);
+        effectsSystem.addShake(0.5);
+      },
+      onEarthquake: () => {
+        for (const seg of wallSystem.segments) {
+          seg.hp = Math.max(1, seg.hp - seg.maxHp * 0.3);
+          seg.wallMesh.material.color.setHex(0x64748b);
+        }
+        for (const b of economySystem.buildings) {
+          b.hp = Math.max(1, b.hp - b.maxHp * 0.3);
+          economySystem.damageBuilding(b, 0); // trigger tint refresh
+        }
+        effectsSystem.addShake(0.8);
+        eventBanner.textContent = 'Gempa! Tembok & bangunan rusak!';
+      },
+      onFreeRepair: () => {
+        for (const seg of wallSystem.segments) {
+          seg.hp = seg.maxHp;
+          seg.wallMesh.material.color.setHex(0x64748b);
+        }
+        for (const b of economySystem.buildings) {
+          b.hp = b.maxHp;
+        }
+        repaintBuildings();
+      },
+      onHealHero: (amt) => {
+        if (heroSystem.dead) return;
+        heroSystem.hp = Math.min(heroSystem.maxHp, heroSystem.hp + amt);
+        updateHUD();
+      },
       onStartBuff: (id, dur) => { buffs[id] = dur; },
       onStartDebuff: (id, dur) => { buffs[id] = dur; },
       onEventStart: (ev) => {
         const iconHtml = ICONS[ev.icon] || '';
-        eventBanner.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px">${iconHtml} <b>${ev.title}:</b> ${ev.desc}</span>`;
+        // Warna banner sesuai kategori
+        let accent = '#38bdf8';
+        if (ev.cat === 'good') accent = '#4ade80';
+        else if (ev.cat === 'disaster') accent = '#ef4444';
+        else if (ev.cat === 'risk') accent = '#fbbf24';
+        else if (ev.cat === 'debuff') accent = '#f59e0b';
+        eventBanner.style.borderColor = accent;
+        eventBanner.innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px">${iconHtml} <b style="color:${accent}">${ev.title}:</b> ${ev.desc}</span>`;
+        // Suara sesuai kategori (ramah)
+        if (ev.cat === 'good') sfx.eventGood();
+        else if (ev.cat === 'disaster') sfx.eventBad();
+        else if (ev.cat === 'debuff') sfx.eventBad();
       },
-      onEventEnd: () => { eventBanner.textContent = 'Status: Pertahanan Siap'; }
+      onEventEnd: () => {
+        eventBanner.style.borderColor = '';
+        eventBanner.textContent = 'Status: Pertahanan Siap';
+      }
     });
 
     if (state.waveActive && zombieSystem.isWaveCleared()) {
@@ -1067,6 +1382,12 @@ function animate(now) {
         zombieSystem.startWave(state.wave, difficulty, { hpMult: df.enemyHpMult, dmgMult: df.enemyDmgMult });
       }
       updateHUD();
+    }
+
+    // Mode Survive: bonus emas tiap 5 wave, HANYA sekali per wave (bukan tiap frame)
+    if (state.mode === 'survive' && state.wave % 5 === 0 && state.wave > state.lastSurviveBonus && !state.isGameOver) {
+      state.lastSurviveBonus = state.wave;
+      earnGold(25 + state.wave);
     }
 
     checkAchievements();

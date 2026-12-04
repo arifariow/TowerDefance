@@ -54,6 +54,7 @@ export class ZombieSystem {
       if (w >= 6 && i % 17 === 0) type = 'ghost';
       if (w >= 7 && i % 14 === 0) type = 'shaman';
       if (w >= 8 && i % 19 === 0) type = 'tank';
+      if (w >= 5 && i % 12 === 0) type = 'flyer';
       this.spawnQueue.push(type);
     }
     if (w % 5 === 0) this.spawnQueue.push('boss');
@@ -62,32 +63,45 @@ export class ZombieSystem {
 
   spawnZombie(typeKey) {
     const cfg = ZOMBIE_TYPES[typeKey] || ZOMBIE_TYPES.normal;
-    // Spawn along or near the 5 road angles for structured waves
-    const roadIdx = Math.floor(Math.random() * 5);
-    const angle = (roadIdx / 5) * Math.PI * 2 + 0.3 + (Math.random() - 0.5) * 0.45;
+    // Spawn sepanjang jalan sesuai jumlah jalur map (default 5)
+    const roadCount = (this.roadCount) || 5;
+    const roadIdx = Math.floor(Math.random() * roadCount);
+    const angle = (roadIdx / roadCount) * Math.PI * 2 + 0.3 + (Math.random() - 0.5) * 0.45;
     const radius = 33 + Math.random() * 5;
 
     const group = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.75 });
     const headMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.7 });
 
-    // Low profile (crawler) vs standard
+    // Low profile (crawler) vs standard — bentuk ORGANIK (bulat, "blender")
     const torsoY = cfg.low ? 0.5 : 0.85;
     const headY = cfg.low ? 1.0 : 1.55;
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.6, cfg.low ? 0.5 : 0.9, 0.4), bodyMat);
+    const torso = new THREE.Mesh(
+      new THREE.SphereGeometry(cfg.low ? 0.4 : 0.45, 12, 10),
+      bodyMat
+    );
+    torso.scale.set(1, cfg.low ? 0.75 : 1.15, 0.85);
     torso.position.y = torsoY;
     torso.castShadow = true;
 
     const head = new THREE.Mesh(
-      typeKey === 'runner' || typeKey === 'leaper' ? new THREE.OctahedronGeometry(0.28, 0) : new THREE.BoxGeometry(0.45, 0.45, 0.45),
+      new THREE.SphereGeometry(0.3, 10, 8),
       headMat
     );
     head.position.y = headY;
     head.castShadow = true;
 
-    const armL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.55), headMat);
+    const armL = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 8, 6),
+      headMat
+    );
+    armL.scale.set(1, 1.4, 1);
     armL.position.set(-0.38, torsoY + 0.2, 0.25);
-    const armR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.55), headMat);
+    const armR = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 8, 6),
+      headMat
+    );
+    armR.scale.set(1, 1.4, 1);
     armR.position.set(0.38, torsoY + 0.2, 0.25);
 
     group.add(torso, head, armL, armR);
@@ -118,6 +132,17 @@ export class ZombieSystem {
       const sac = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), new THREE.MeshStandardMaterial({ color: 0x84cc16, emissive: 0x4d7c0f, emissiveIntensity: 0.4 }));
       sac.position.set(0.35, torsoY + 0.5, 0.25);
       group.add(sac);
+    } else if (typeKey === 'flyer') {
+      // Sayap membran
+      const wingMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.6, side: THREE.DoubleSide });
+      const wingGeo = new THREE.PlaneGeometry(1.1, 0.5);
+      const wingL = new THREE.Mesh(wingGeo, wingMat);
+      wingL.position.set(-0.75, torsoY + 0.55, 0);
+      wingL.rotation.z = 0.5;
+      const wingR = new THREE.Mesh(wingGeo.clone(), wingMat);
+      wingR.position.set(0.75, torsoY + 0.55, 0);
+      wingR.rotation.z = -0.5;
+      group.add(wingL, wingR);
     }
 
     group.scale.setScalar(cfg.scale);
@@ -144,7 +169,7 @@ export class ZombieSystem {
       type: typeKey,
       hp: maxHp,
       maxHp,
-      speed: cfg.speed,
+      speed: cfg.speed * (0.9 + Math.random() * 0.25),  // variasi kecepatan per zombie
       dmg: cfg.dmg,
       reward: cfg.reward,
       armor: cfg.armor || 0,
@@ -161,6 +186,10 @@ export class ZombieSystem {
       leapRange: cfg.leapRange || 0,
       regen: cfg.regen || 0,
       low: !!cfg.low,
+      fly: !!cfg.fly,
+      flyHeight: cfg.flyHeight || 0,
+      wingL: typeKey === 'flyer' ? group.children.find((c) => c.position && c.position.x < -0.5) : null,
+      wingR: typeKey === 'flyer' ? group.children.find((c) => c.position && c.position.x > 0.5) : null,
       slowTimer: 0,
       attackCooldown: 0,
       rangeCooldown: 0,
@@ -245,6 +274,9 @@ export class ZombieSystem {
 
   update(dt, onCoreHit, opts = {}) {
     const speedMult = opts.speedMult || 1;
+    // Agresif di malam: speed zombie naik hingga +25% saat malam (timeOfDay ~0.5)
+    const night = this.nightFactor || 1;
+    const effSpeedMult = speedMult * night;
     if (this.spawnQueue.length > 0) {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
@@ -294,11 +326,22 @@ export class ZombieSystem {
 
       let blockingWall = null;
       let minWallDist = 0.95;
-      for (const seg of this.wallSystem.segments) {
-        const res = this.wallSystem.closestPointOnSegment(pos, seg.start, seg.end);
-        if (res.dist < minWallDist) {
-          minWallDist = res.dist;
-          blockingWall = seg;
+      // Flyer mengabaikan tembok & bangunan (terbang di atas)
+      if (!z.fly) {
+        let bestWallScore = Infinity;
+        for (const seg of this.wallSystem.segments) {
+          const res = this.wallSystem.closestPointOnSegment(pos, seg.start, seg.end);
+          if (res.dist < minWallDist) {
+            // Pilih tembok terdekat yang juga paling lemah (HP rendah = lebih mudah ditembus).
+            // Skor = jarak - (proporsi kerusakan * 0.5): dinding rusak lebih menarik.
+            const dmgRatio = 1 - (seg.hp / seg.maxHp);
+            const score = res.dist - dmgRatio * 0.6;
+            if (score < bestWallScore) {
+              bestWallScore = score;
+              minWallDist = res.dist;
+              blockingWall = seg;
+            }
+          }
         }
       }
 
@@ -317,9 +360,9 @@ export class ZombieSystem {
       }
 
       // Bangunan economy = BARRIER: zombie menyerang bangunan yang menghalangi
-      // jalannya menuju inti sebelum melanjutkan ke core/hero.
+      // jalannya menuju inti sebelum melanjutkan ke core/hero. (flyer mengabaikan)
       let nearbyBuilding = null;
-      if (!blockingWall && this.economySystem) {
+      if (!z.fly && !blockingWall && this.economySystem) {
         let bestBD = 3.4;
         let bestScore = Infinity;
         for (const b of this.economySystem.buildings) {
@@ -346,12 +389,37 @@ export class ZombieSystem {
         z.phaseCd = 3.0;
       }
 
-      if (blockingWall) {
+      // FLYER: terbang tinggi, mengabaikan tembok/bangunan, menukik ke inti
+      if (z.fly) {
+        const wingFlap = Math.sin(z.bobPhase * 2);
+        if (z.wingL) z.wingL.rotation.z = 0.5 + wingFlap * 0.5;
+        if (z.wingR) z.wingR.rotation.z = -0.5 - wingFlap * 0.5;
+        z.bobPhase += dt * 8;
+
+        if (distToCore < 2.2) {
+          // Menyerang inti
+          z.group.position.y = 0.8 + Math.abs(Math.sin(z.bobPhase)) * 0.4;
+          z.group.rotation.y = Math.atan2(-pos.x, -pos.z);
+          if (z.attackCooldown <= 0) {
+            onCoreHit(z.dmg * this.currentDmgMult * (this.extraDmgMult || 1));
+            z.attackCooldown = 1.0;
+          }
+        } else {
+          // Terbang menuju inti di ketinggian
+          const dir = corePos.clone().sub(pos);
+          let moveSpeed = z.speed * effSpeedMult;
+          if (z._auraSpeed) moveSpeed *= z._auraSpeed;
+          dir.normalize();
+          pos.addScaledVector(dir, moveSpeed * dt);
+          z.group.rotation.y = Math.atan2(dir.x, dir.z);
+          z.group.position.y = z.flyHeight + Math.abs(Math.sin(z.bobPhase)) * 0.5;
+        }
+      } else if (blockingWall) {
         z.bobPhase += dt * 8;
         z.armL.rotation.x = Math.sin(z.bobPhase) * 0.6;
         z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.6;
         if (z.attackCooldown <= 0) {
-          const atk = (z.dmg * this.currentDmgMult);
+          const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1));
           this.wallSystem.damageSegment(blockingWall, atk);
           z.attackCooldown = 0.9;
         }
@@ -365,7 +433,7 @@ export class ZombieSystem {
           z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.6;
           z.group.rotation.y = Math.atan2(bPos.x - pos.x, bPos.z - pos.z);
           if (z.attackCooldown <= 0) {
-            const atk = (z.dmg * this.currentDmgMult);
+            const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1));
             const destroyed = this.economySystem.damageBuilding(nearbyBuilding, atk);
             if (destroyed) {
               if (this.effectsSystem) this.effectsSystem.spawnBurst(bPos, 0x94a3b8, 12, 5);
@@ -376,7 +444,7 @@ export class ZombieSystem {
         } else {
           // Bergerak menuju bangunan (barrier)
           const dir = bPos.clone().sub(pos);
-          let moveSpeed = (z.slowTimer > 0 ? z.speed * 0.45 : z.speed) * speedMult;
+          let moveSpeed = (z.slowTimer > 0 ? z.speed * 0.45 : z.speed) * effSpeedMult;
           if (z._auraSpeed) moveSpeed *= z._auraSpeed;
           dir.normalize();
           pos.addScaledVector(dir, moveSpeed * dt);
@@ -391,7 +459,7 @@ export class ZombieSystem {
         z.armL.rotation.x = Math.sin(z.bobPhase) * 0.6;
         z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.6;
         if (z.attackCooldown <= 0) {
-          const atk = (z.dmg * this.currentDmgMult);
+          const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1));
           if (attackTarget === 'hero') {
             if (this.heroSystem && this.heroSystem.takeDamage(atk) === 1) {
               // hero mati — kecilkan reward? tidak perlu

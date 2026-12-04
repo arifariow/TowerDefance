@@ -28,6 +28,7 @@
       <span class="svg-slot" data-icon="wave"></span>
       <span id="wave-display">Wave 1 / 99999</span>
       <span id="kill-display" class="sub-stat" title="Total Zombie Dibunuh">☠ 0</span>
+      <span id="dayphase" class="sub-stat" title="Waktu / Day-Night">☀</span>
       <button id="btn-next-wave" class="mini-btn">Start</button>
       <button id="btn-auto-wave" class="mini-btn muted" title="Auto Wave">Auto: OFF</button>
       <button id="btn-speed" class="mini-btn muted" title="Kecepatan Game">x1</button>
@@ -82,6 +83,11 @@
       <span class="svg-slot" data-icon="sniper"></span>
       <span class="tool-name">Sniper</span>
       <span class="tool-cost">$140</span>
+    </button>
+    <button class="tool-btn" data-tool="aa" data-tooltip="Anti-Air: menembak monster terbang. DMG 22, jangkauan 20.">
+      <span class="svg-slot" data-icon="aa"></span>
+      <span class="tool-name">AA</span>
+      <span class="tool-cost">$150</span>
     </button>
     <div class="sidebar-divider"></div>
     <button class="tool-btn" data-tool="inspect" data-tooltip="Pilih lalu ketuk bangunan/menara untuk upgrade/jual.">
@@ -194,6 +200,14 @@
         </div>
       </div>
 
+      <div class="lobby-section">
+        <div class="lobby-section-title">Mode</div>
+        <div style="display:flex;gap:6px;justify-content:center">
+          <button class="weapon-btn active" data-mode="campaign">🎯 Campaign</button>
+          <button class="weapon-btn" data-mode="survive">💀 Survive</button>
+        </div>
+      </div>
+
       <div class="lobby-best" id="lobby-best">—</div>
 
       <button id="btn-play-lobby" class="action-btn cta-btn">⚔ MULAI BERTAHAN</button>
@@ -221,6 +235,12 @@
 
   <!-- Tooltip (hover statistik item) -->
   <div id="tooltip" class="hidden"></div>
+
+  <!-- In-world tutorial hint (dismissible) -->
+  <div id="tutorial-hint" class="hidden">
+    <span id="tutorial-hint-text"></span>
+    <button id="tutorial-hint-close">✕</button>
+  </div>
 
   <!-- Low-HP vignette (via body class) -->
   <!-- Pause Overlay -->

@@ -112,6 +112,15 @@ class SoundFX {
     setTimeout(() => this.playTone(220, 110, 0.6, 'sine', 0.045), 300);
   }
   uiClick() { this.playTone(500, 420, 0.05, 'sine', 0.02); }
+  jump() { this.playTone(320, 520, 0.12, 'triangle', 0.03); }
+  eventGood() {
+    this.playTone(523, 784, 0.2, 'triangle', 0.045);
+    setTimeout(() => this.playTone(784, 1046, 0.25, 'triangle', 0.04), 100);
+  }
+  eventBad() {
+    this.playTone(220, 130, 0.3, 'sine', 0.04);
+    setTimeout(() => this.playTone(160, 100, 0.3, 'sine', 0.04), 180);
+  }
 
   startAmbient() {
     if (!this.ensureReady() || this.ambientOn) return;

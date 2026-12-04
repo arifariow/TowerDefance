@@ -39,32 +39,34 @@ export class EconomySystem {
         group.add(crop);
       }
     } else if (typeKey === 'house') {
+      // Rumah organik: silinder bulat + atap kubah
       const base = new THREE.Mesh(
-        new THREE.BoxGeometry(1.6, 1.1, 1.6),
+        new THREE.CylinderGeometry(0.95, 1.0, 1.2, 16),
         new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 })
       );
-      base.position.y = 0.55;
+      base.position.y = 0.6;
       base.castShadow = true;
       const roof = new THREE.Mesh(
-        new THREE.ConeGeometry(1.35, 0.9, 4),
+        new THREE.SphereGeometry(0.95, 14, 10),
         new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.7 })
       );
-      roof.position.y = 1.55;
-      roof.rotation.y = Math.PI / 4;
+      roof.scale.set(1, 0.7, 1);
+      roof.position.y = 1.5;
       roof.castShadow = true;
       group.add(base, roof);
     } else {
+      // Toko/Bank organik: silinder membulat
       const base = new THREE.Mesh(
-        new THREE.BoxGeometry(2.0, 1.3, 1.7),
+        new THREE.CylinderGeometry(1.05, 1.15, 1.4, 16),
         new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 })
       );
-      base.position.y = 0.65;
+      base.position.y = 0.7;
       base.castShadow = true;
       const awning = new THREE.Mesh(
-        new THREE.BoxGeometry(2.1, 0.25, 0.7),
+        new THREE.CylinderGeometry(1.15, 0.9, 0.35, 16),
         new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.6 })
       );
-      awning.position.set(0, 1.05, 0.9);
+      awning.position.y = 1.25;
       group.add(base, awning);
     }
 
@@ -93,10 +95,12 @@ export class EconomySystem {
 
   damageBuilding(b, amount) {
     b.hp -= amount;
-    // visual tint: red when damaged
+    // visual tint: red when damaged (simpan warna asli saat pertama kali)
     const ratio = Math.max(0, b.hp / b.maxHp);
     for (const mat of b.mats) {
-      const c = mat.color.getHex();
+      if (!mat.userData) mat.userData = {};
+      if (mat.userData.origHex === undefined) mat.userData.origHex = mat.color.getHex();
+      const c = mat.userData.origHex;
       const r = 0.85 + (1 - ratio) * 0.5;
       mat.color.setRGB(
         Math.min(1, (c >> 16 & 255) / 255) * r,
@@ -122,17 +126,63 @@ export class EconomySystem {
     b.hp = b.maxHp;
     b.income = Math.round(ECONOMY_CONFIGS[b.kind].income * (1 + (b.level - 1) * 0.5));
     b.totalSpent += cost;
-    b.group.scale.setScalar(1 + (b.level - 1) * 0.08);
+    // Upgrade = NAMBAH AKSESORIS (bukan membesar)
+    this.addBuildingAccessory(b);
     return b.income;
+  }
+
+  /**
+   * Tambah aksesoris per level. Level 2: ornamen atap. Level 3: piringan emas.
+   * Level >=4: aura titik cahaya mengambang di atas.
+   */
+  addBuildingAccessory(b) {
+    const lvl = b.level;
+    if (lvl === 2 && !b._accOrnament) {
+      const mat = new THREE.MeshStandardMaterial({ color: ECONOMY_CONFIGS[b.kind].color, roughness: 0.6 });
+      const ornament = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), mat);
+      ornament.position.y = b.kind === 'house' ? 2.0 : 1.9;
+      b.group.add(ornament);
+      b._accOrnament = ornament;
+    }
+    if (lvl === 3 && !b._accPlate) {
+      const plate = new THREE.Mesh(
+        new THREE.TorusGeometry(0.7, 0.07, 6, 18),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6, roughness: 0.4 })
+      );
+      plate.rotation.x = Math.PI / 2;
+      plate.position.y = 2.1;
+      b.group.add(plate);
+      b._accPlate = plate;
+    }
+    if (lvl >= 4 && !b._accGlow) {
+      const glow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.85 })
+      );
+      glow.position.y = 2.5;
+      b.group.add(glow);
+      b._accGlow = glow;
+    }
   }
 
   removeBuilding(b) {
     this.scene.remove(b.group);
+    // dispose aksesoris
+    for (const k of ['_accOrnament', '_accPlate', '_accGlow']) {
+      const m = b[k];
+      if (m) { m.geometry && m.geometry.dispose(); m.material && m.material.dispose(); }
+    }
     this.buildings = this.buildings.filter((x) => x !== b);
   }
 
   clearAll() {
-    for (const b of this.buildings) this.scene.remove(b.group);
+    for (const b of this.buildings) {
+      this.scene.remove(b.group);
+      for (const k of ['_accOrnament', '_accPlate', '_accGlow']) {
+        const m = b[k];
+        if (m) { m.geometry && m.geometry.dispose(); m.material && m.material.dispose(); }
+      }
+    }
     this.buildings = [];
   }
 }

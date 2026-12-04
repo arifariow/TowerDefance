@@ -18,6 +18,7 @@ export const ICONS = {
   laser: `<svg ${S} ${stroke('#c084fc')} ${fillish('#c084fc')}><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8" stroke-dasharray="2.5 2.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg>`,
   flame: `<svg ${S} ${stroke('#f97316')} ${fillish('#f97316')}><path d="M12 3c1 3 4 4.5 4 8a4 4 0 01-8 0c0-1.5.5-2.5 1-3.5C10 9 11 8 12 3z"/><path d="M12 21a4 4 0 004-4c0-1.5-.5-2.5-1-3.5"/></svg>`,
   sniper: `<svg ${S} ${stroke('#22c55e')} ${fillish('#22c55e')}><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="12" r="7" stroke-dasharray="1.5 3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>`,
+  aa: `<svg ${S} ${stroke('#f472b6')} ${fillish('#f472b6')}><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><circle cx="12" cy="12" r="1.6"/></svg>`,
   inspect: `<svg ${S} ${stroke('#a5b4fc')} ${fillish('#a5b4fc')}><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/><path d="M8.5 11h5M11 8.5v5"/></svg>`,
   repair: `<svg ${S} ${stroke('#4ade80')} ${fillish('#4ade80')}><path d="M14 7l3-3a2.5 2.5 0 013.5 3.5l-3 3-3.5-3.5z"/><path d="M12 9l4 4-6.5 6.5a2 2 0 01-2.8 0l-2.2-2.2a2 2 0 010-2.8L12 9z"/></svg>`,
   hero: `<svg ${S} ${stroke('#22c55e')} ${fillish('#22c55e')}><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6"/><path d="M12 5l1.5 3L12 10.5 10.5 8z"/></svg>`,

@@ -67,6 +67,18 @@ export const TURRET_CONFIGS = {
     slow: false,
     color: 0x22c55e,
     projColor: 0x4ade80
+  },
+  aa: {
+    name: 'Anti-Air',
+    cost: 150,
+    range: 20,
+    fireRate: 0.5,
+    dmg: 22,
+    aoe: 0,
+    slow: false,
+    color: 0xf472b6,
+    projColor: 0xec4899,
+    antiAir: true
   }
 };
 
@@ -101,10 +113,12 @@ export class TurretSystem {
     const head = new THREE.Group();
     head.position.y = 0.85;
 
+    // Body organik: kubah/sphere ("blender")
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.85, 0.55, 0.9),
+      new THREE.SphereGeometry(0.52, 14, 12),
       new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.5 })
     );
+    body.scale.set(1, 0.75, 1);
     body.castShadow = true;
     head.add(body);
 
@@ -163,6 +177,7 @@ export class TurretSystem {
       totalSpent: cfg.cost,
       priority: 'closest',   // 'closest' | 'strongest' | 'first'
       chainLevel: 0,          // Tesla chain (laser special)
+      antiAir: !!cfg.antiAir,
       group,
       head,
       spinner
@@ -190,16 +205,16 @@ export class TurretSystem {
     turret.range += 1.0;
     turret.fireRate = Math.max(0.12, turret.fireRate * 0.92);
     turret.totalSpent += cost;
-    turret.group.scale.setScalar(1 + (turret.level - 1) * 0.08);
-    // Variasi skin: warna body berubah tiap level supaya tidak seragam
+    // Upgrade = NAMBAH AKSESORIS visual (bukan membesar)
+    this.addTurretAccessory(turret);
+    // Variasi skin: warna body sedikit lebih terang per level
     const body = turret.head.children[0];
     if (body && body.material) {
       const c = TURRET_CONFIGS[turret.type].color;
       const r = (c >> 16 & 255) / 255;
       const g = (c >> 8 & 255) / 255;
       const b = (c & 255) / 255;
-      // naikkan brightness & geser hue sedikit per level
-      const boost = 0.15 * (turret.level - 1);
+      const boost = 0.12 * (turret.level - 1);
       body.material.color.setRGB(
         Math.min(1, r + boost),
         Math.min(1, g + boost * 0.6),
@@ -208,8 +223,76 @@ export class TurretSystem {
     }
   }
 
+  /**
+   * Tambah aksesoris organik per level (tidak mengubah ukuran).
+   * Level 2: cincin dasar. Level 3: piringan + stud. Level >=4: antena/sirip.
+   */
+  addTurretAccessory(turret) {
+    const lvl = turret.level;
+    let added = false;
+    if (lvl === 2 && !turret._accRing) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.75, 0.06, 6, 20),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6, roughness: 0.4 })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.25;
+      turret.group.add(ring);
+      turret._accRing = ring;
+      added = true;
+    }
+    if (lvl === 3 && !turret._accPlate) {
+      const plate = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.62, 0.7, 0.14, 14),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.5, roughness: 0.4 })
+      );
+      plate.position.y = 1.05;
+      turret.head.add(plate);
+      turret._accPlate = plate;
+      added = true;
+    }
+    if (lvl >= 4 && !turret._accAntenna) {
+      const antenna = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.04, 0.04, 0.7, 6),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.5, roughness: 0.4 })
+      );
+      antenna.position.y = 1.5;
+      const tip = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 8, 6),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+      );
+      tip.position.y = 1.88;
+      turret.head.add(antenna, tip);
+      turret._accAntenna = antenna;
+      added = true;
+    }
+    // level di atas 4: tambah stud kecil di badan
+    if (lvl >= 5 && !turret._accStud) {
+      const studMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5 });
+      const studs = [];
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        const stud = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), studMat);
+        stud.position.set(Math.cos(a) * 0.6, 0.5, Math.sin(a) * 0.6);
+        turret.group.add(stud);
+        studs.push(stud);
+      }
+      turret._accStud = studs;
+      added = true;
+    }
+    return added;
+  }
+
   removeTurret(turret) {
     this.scene.remove(turret.group);
+    // dispose aksesoris
+    for (const k of ['_accRing', '_accPlate', '_accAntenna']) {
+      const m = turret[k];
+      if (m) {
+        if (Array.isArray(m)) m.forEach((s) => s.geometry.dispose());
+        else { m.geometry && m.geometry.dispose(); m.material && m.material.dispose(); }
+      }
+    }
     this.turrets = this.turrets.filter((t) => t !== turret);
   }
 
@@ -251,6 +334,11 @@ export class TurretSystem {
         let score = d;
         if (t.priority === 'strongest') score = -z.maxHp;   // highest hp first
         else if (t.priority === 'first') score = d - z.reward * 0.5; // reward-weighted
+        // Anti-Air: targetkan flyer dulu
+        if (t.antiAir) {
+          if (z.fly) score -= 1000;   // kuat preferensi ke flyer
+          else score += 1000;         // hindari ground jika ada flyer
+        }
         if (score < bestScore) {
           bestScore = score;
           nearest = z;

@@ -35,35 +35,43 @@ export class HeroSystem {
     this.xp = 0;
     this.xpNext = 50;
     this.level = 1;
+    // Lompat pagar
+    this.jumpT = 0;        // waktu lompat (0 = tidak lompat)
+    this.jumpDuration = 0.6;
+    this.jumpHeight = 2.6;
+    this.jumpDir = new THREE.Vector3(0, 0, 0);
 
     this.group = new THREE.Group();
     this.group.position.copy(this.targetPos);
 
     // Body
     const torso = new THREE.Mesh(
-      new THREE.BoxGeometry(0.65, 0.95, 0.42),
+      new THREE.SphereGeometry(0.42, 14, 12),
       new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 })
     );
+    torso.scale.set(1, 1.25, 0.8);
     torso.position.y = 0.9;
     torso.castShadow = true;
 
     const head = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.46, 0.46),
+      new THREE.SphereGeometry(0.32, 12, 10),
       new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.7 })
     );
     head.position.y = 1.65;
     head.castShadow = true;
 
     const helmet = new THREE.Mesh(
-      new THREE.BoxGeometry(0.52, 0.22, 0.52),
+      new THREE.SphereGeometry(0.36, 12, 8),
       new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4 })
     );
+    helmet.scale.set(1, 0.5, 1);
     helmet.position.y = 1.88;
 
     this.weaponMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.16, 0.18, 0.95),
+      new THREE.CylinderGeometry(0.09, 0.09, 0.95, 8),
       new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.6 })
     );
+    this.weaponMesh.rotation.x = Math.PI / 2;
     this.weaponMesh.position.set(0.42, 1.05, 0.35);
 
     this.group.add(torso, head, helmet, this.weaponMesh);
@@ -160,29 +168,64 @@ export class HeroSystem {
       return;
     }
 
-    // Move toward targetPos with obstacle avoidance around walls
+    // Move toward targetPos with obstacle avoidance around walls (or jump over)
     const toTarget = this.targetPos.clone().sub(this.group.position);
     toTarget.y = 0;
     const dist = toTarget.length();
-    if (dist > 0.25) {
+
+    if (this.jumpT > 0) {
+      // Sedang melompat: gerak horizontal mengikuti arah lompat, vertikal parabola
+      this.jumpT += dt;
+      const prog = Math.min(1, this.jumpT / this.jumpDuration);
+      const forward = this.jumpDir.clone();
+      forward.y = 0;
+      this.group.position.addScaledVector(forward, this.speed * 1.35 * dt);
+      // Parabola
+      this.group.position.y = Math.sin(prog * Math.PI) * this.jumpHeight;
+      this.group.rotation.y = Math.atan2(forward.x, forward.z);
+      if (prog >= 1) {
+        this.jumpT = 0;
+        this.group.position.y = 0;
+      }
+    } else if (dist > 0.25) {
       toTarget.normalize();
+      // Cek apakah ada tembok di depan yang "menghalangi" (dekat & di jalur)
+      let wallInWay = false;
       if (this.wallSystem) {
+        const ahead = this.group.position.clone().addScaledVector(toTarget, 1.4);
         for (const seg of this.wallSystem.segments) {
-          const res = this.wallSystem.closestPointOnSegment(this.group.position, seg.start, seg.end);
-          if (res.dist < 1.25) {
-            const away = this.group.position.clone().sub(res.point);
-            away.y = 0;
-            if (away.lengthSq() > 0.001) {
-              away.normalize();
-              toTarget.addScaledVector(away, 1.4).normalize();
-            }
+          const res = this.wallSystem.closestPointOnSegment(ahead, seg.start, seg.end);
+          if (res.dist < 0.9) {
+            wallInWay = true;
+            break;
           }
         }
       }
-      this.group.position.addScaledVector(toTarget, this.speed * dt);
-      this.group.rotation.y = Math.atan2(toTarget.x, toTarget.z);
-      this.bobPhase += dt * 14;
-      this.group.position.y = Math.abs(Math.sin(this.bobPhase)) * 0.15;
+      if (wallInWay) {
+        // Lompati pagar
+        this.jumpT = 0.001;
+        this.jumpDir.copy(toTarget);
+        this.group.position.addScaledVector(toTarget, this.speed * 0.4 * dt); // sedikit dorongan awal
+        if (sfx.jump) sfx.jump();
+      } else {
+        if (this.wallSystem) {
+          for (const seg of this.wallSystem.segments) {
+            const res = this.wallSystem.closestPointOnSegment(this.group.position, seg.start, seg.end);
+            if (res.dist < 1.25) {
+              const away = this.group.position.clone().sub(res.point);
+              away.y = 0;
+              if (away.lengthSq() > 0.001) {
+                away.normalize();
+                toTarget.addScaledVector(away, 1.4).normalize();
+              }
+            }
+          }
+        }
+        this.group.position.addScaledVector(toTarget, this.speed * dt);
+        this.group.rotation.y = Math.atan2(toTarget.x, toTarget.z);
+        this.bobPhase += dt * 14;
+        this.group.position.y = Math.abs(Math.sin(this.bobPhase)) * 0.15;
+      }
     } else {
       this.group.position.y = 0;
       this.marker.visible = false;
