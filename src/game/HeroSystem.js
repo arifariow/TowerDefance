@@ -69,37 +69,73 @@ export class HeroSystem {
     this.group = new THREE.Group();
     this.group.position.copy(this.targetPos);
 
-    // Body
-    const torso = new THREE.Mesh(
-      new THREE.SphereGeometry(0.42, 14, 12),
-      new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 })
-    );
+    // Body — versi detail
+    const matBody = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 });
+    const matDark = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.4 });
+    const matArmor = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.6 });
+    const matSkin = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.7 });
+
+    // Torso
+    const torso = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 14), matBody);
     torso.scale.set(1, 1.25, 0.8);
     torso.position.y = 0.9;
     torso.castShadow = true;
 
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32, 12, 10),
-      new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.7 })
-    );
-    head.position.y = 1.65;
-    head.castShadow = true;
+    // Tali bahu / armor pad
+    const padL = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), matArmor);
+    padL.scale.set(1, 0.7, 1.3);
+    padL.position.set(-0.42, 1.15, 0);
+    const padR = padL.clone();
+    padR.position.x = 0.42;
 
-    const helmet = new THREE.Mesh(
-      new THREE.SphereGeometry(0.36, 12, 8),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4 })
-    );
-    helmet.scale.set(1, 0.5, 1);
-    helmet.position.y = 1.88;
+    // Lengan
+    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.55, 8), matDark);
+    armL.position.set(-0.5, 0.85, 0);
+    armL.rotation.z = 0.2;
+    const armR = armL.clone();
+    armR.position.x = 0.5;
+    armR.rotation.z = -0.2;
+
+    // Kaki
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.6, 8), matDark);
+    legL.position.set(-0.2, 0.35, 0);
+    const legR = legL.clone();
+    legR.position.x = 0.2;
+
+    // Kepala + wajah
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), matSkin);
+    head.position.y = 1.68;
+    head.castShadow = true;
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 6, 6), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+    eyeL.position.set(-0.11, 1.72, 0.27);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.11;
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.03), new THREE.MeshBasicMaterial({ color: 0x78350f }));
+    brow.position.set(0, 1.78, 0.28);
+
+    // Helmet
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), matDark);
+    helmet.scale.set(1, 0.6, 1);
+    helmet.position.y = 1.9;
+    const crest = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.25, 6), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+    crest.position.set(0, 2.1, -0.1);
+
+    // Kantong / sabuk
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.32, 0.12, 12), matDark);
+    belt.position.y = 0.6;
 
     this.weaponMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.09, 0.09, 0.95, 8),
+      new THREE.CylinderGeometry(0.08, 0.09, 1.0, 8),
       new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.6 })
     );
     this.weaponMesh.rotation.x = Math.PI / 2;
-    this.weaponMesh.position.set(0.42, 1.05, 0.35);
+    this.weaponMesh.position.set(0.42, 1.12, 0.35);
+    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.14, 6), matDark);
+    muzzle.position.set(0.42, 1.12, 0.88);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.06), matDark);
+    grip.position.set(0.42, 1.02, 0.3);
 
-    this.group.add(torso, head, helmet, this.weaponMesh);
+    this.group.add(torso, padL, padR, armL, armR, legL, legR, head, eyeL, eyeR, brow, helmet, crest, belt, this.weaponMesh, muzzle, grip);
 
     // Hero Vision & Auto-Aim Range Ring (Dota-style)
     this.visionRing = new THREE.Mesh(

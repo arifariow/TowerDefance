@@ -420,6 +420,7 @@ export class TurretSystem {
       dmg: Math.round(turret.dmg * dmgMult),
       aoe: turret.aoe,
       slow: turret.slow,
+      dmgType: turret.type === 'flame' ? 'fire' : turret.type === 'frost' ? 'ice' : 'phys',
       trail: null,
       trailTimer: 0
     });

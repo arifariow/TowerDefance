@@ -3,15 +3,15 @@ import * as THREE from 'three';
 const ZOMBIE_TYPES = {
   normal: { hp: 45, speed: 3.2, dmg: 12, reward: 12, color: 0x4d7c0f, scale: 1.0 },
   runner: { hp: 28, speed: 5.4, dmg: 9, reward: 15, color: 0xa3e635, scale: 0.85 },
-  brute: { hp: 160, speed: 1.9, dmg: 28, reward: 35, color: 0x15803d, scale: 1.45, regen: 4 },
+  brute: { hp: 160, speed: 1.9, dmg: 28, reward: 35, color: 0x15803d, scale: 1.45, regen: 4, resist: { ice: 0.5 } },
   spitter: { hp: 55, speed: 4.0, dmg: 18, reward: 20, color: 0x9333ea, scale: 0.95, ranged: true, range: 11 },
   exploder: { hp: 70, speed: 4.5, dmg: 45, reward: 26, color: 0xea580c, scale: 1.1, explodes: true, blast: 3.2 },
-  boss: { hp: 520, speed: 1.4, dmg: 55, reward: 120, color: 0x991b1b, scale: 2.0, explodes: true, blast: 4.5, armor: 6, regen: 10 },
+  boss: { hp: 520, speed: 1.4, dmg: 55, reward: 120, color: 0x991b1b, scale: 2.0, explodes: true, blast: 4.5, armor: 6, regen: 10, resist: { fire: 0.4, ice: 0.4, acid: 0.4 } },
   // ===== NEW TYPES =====
   crawler: { hp: 20, speed: 6.2, dmg: 6, reward: 10, color: 0x7c3aed, scale: 0.6, low: true },
-  tank: { hp: 420, speed: 1.15, dmg: 32, reward: 60, color: 0x3f4f5f, scale: 1.8, armor: 10, regen: 8 },
+  tank: { hp: 420, speed: 1.15, dmg: 32, reward: 60, color: 0x3f4f5f, scale: 1.8, armor: 10, regen: 8, resist: { fire: 0.6 } },
   leaper: { hp: 45, speed: 4.8, dmg: 16, reward: 22, color: 0xf59e0b, scale: 0.9, leap: true, leapRange: 5 },
-  shaman: { hp: 90, speed: 3.0, dmg: 10, reward: 45, color: 0x0ea5e9, scale: 1.1, aura: true, auraRange: 6 },
+  shaman: { hp: 90, speed: 3.0, dmg: 10, reward: 45, color: 0x0ea5e9, scale: 1.1, aura: true, auraRange: 6, resist: { acid: 0.6 } },
   acid: { hp: 50, speed: 3.6, dmg: 15, reward: 24, color: 0x84cc16, scale: 1.0, ranged: true, range: 10, acid: true },
   ghost: { hp: 60, speed: 3.4, dmg: 20, reward: 30, color: 0xa5b4fc, scale: 1.0, phase: true, phaseCd: 3.0 },
   // ===== FLYER (D-066) — terbang, mengabaikan tembok/bangunan =====
@@ -99,25 +99,44 @@ export class ZombieSystem {
     const group = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.75 });
     const headMat = new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.7 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.8 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
 
     // Low profile (crawler) vs standard — bentuk ORGANIK (bulat, "blender")
     const torsoY = cfg.low ? 0.5 : 0.85;
     const headY = cfg.low ? 1.0 : 1.55;
     const torso = new THREE.Mesh(
-      new THREE.SphereGeometry(cfg.low ? 0.4 : 0.45, 12, 10),
+      new THREE.SphereGeometry(cfg.low ? 0.4 : 0.45, 14, 12),
       bodyMat
     );
     torso.scale.set(1, cfg.low ? 0.75 : 1.15, 0.85);
     torso.position.y = torsoY;
     torso.castShadow = true;
 
+    // Kepala
     const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.3, 10, 8),
+      new THREE.SphereGeometry(0.3, 12, 10),
       headMat
     );
     head.position.y = headY;
     head.castShadow = true;
 
+    // Mata merah menyala
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), eyeMat);
+    eyeL.position.set(-0.12, headY + 0.03, 0.26);
+    const eyeR = eyeL.clone();
+    eyeR.position.x = 0.12;
+
+    // Rahang / gigi (2 taring kecil)
+    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), headMat);
+    jaw.scale.set(1, 0.7, 0.8);
+    jaw.position.set(0, headY - 0.16, 0.18);
+    const fangL = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.1, 5), new THREE.MeshBasicMaterial({ color: 0xfef3c7 }));
+    fangL.position.set(-0.06, headY - 0.24, 0.25);
+    const fangR = fangL.clone();
+    fangR.position.x = 0.06;
+
+    // Lengan
     const armL = new THREE.Mesh(
       new THREE.SphereGeometry(0.16, 8, 6),
       headMat
@@ -130,8 +149,19 @@ export class ZombieSystem {
     );
     armR.scale.set(1, 1.4, 1);
     armR.position.set(0.38, torsoY + 0.2, 0.25);
+    // Tangan (cakar)
+    const handL = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), darkMat);
+    handL.position.set(-0.46, torsoY + 0.12, 0.35);
+    const handR = handL.clone();
+    handR.position.x = 0.46;
 
-    group.add(torso, head, armL, armR);
+    // Kaki
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.5, 8), darkMat);
+    legL.position.set(-0.16, torsoY - 0.45, 0);
+    const legR = legL.clone();
+    legR.position.x = 0.16;
+
+    group.add(torso, head, eyeL, eyeR, jaw, fangL, fangR, armL, armR, handL, handR, legL, legR);
 
     // Accessories per type
     if (typeKey === 'brute' || typeKey === 'tank' || typeKey === 'boss') {
@@ -212,6 +242,7 @@ export class ZombieSystem {
       dmg: cfg.dmg,
       reward: cfg.reward,
       armor: cfg.armor || 0,
+      resist: cfg.resist || null,
       ranged: !!cfg.ranged,
       acid: !!cfg.acid,
       range: cfg.range || 0,
@@ -277,8 +308,13 @@ export class ZombieSystem {
     if (z.affix === 'armor') z.armor += 8;
   }
 
-  damageZombie(z, amount) {
-    const eff = Math.max(1, amount - z.armor);
+  damageZombie(z, amount, dmgType = 'phys') {
+    // Resist elemen (N-201): kurangi damage sesuai tipe
+    let resisted = 0;
+    if (z.resist && z.resist[dmgType]) {
+      resisted = Math.round(amount * z.resist[dmgType]);
+    }
+    const eff = Math.max(1, amount - resisted - z.armor);
     z.hp -= eff;
     // Hit-flash cepat (flash putih) — more juicy
     z._hitFlash = 0.08;
