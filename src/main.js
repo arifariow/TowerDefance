@@ -172,6 +172,7 @@ const state = {
   speed: 1,
   kills: 0,
   goldEarned: 0,
+  materials: 0,   // resource kedua (N-207)
   timeOfDay: 0,
   dayNight: true,
   mode: 'campaign',   // 'campaign' | 'survive'
@@ -185,6 +186,8 @@ const state = {
 // DOM Elements
 const goldEl = document.getElementById('gold-display');
 const incomeEl = document.getElementById('income-display');
+const materialEl = document.getElementById('material-display');
+const btnConvert = document.getElementById('btn-convert');
 const coreHpBar = document.getElementById('core-hp-bar');
 const coreHpText = document.getElementById('core-hp-text');
 const waveEl = document.getElementById('wave-display');
@@ -513,6 +516,8 @@ function checkAchievements() {
 function updateHUD() {
   goldEl.textContent = Math.floor(state.gold);
   incomeEl.textContent = `(+${state.incomePerSec}/s)`;
+  if (materialEl) materialEl.textContent = state.materials;
+  if (btnConvert) btnConvert.disabled = state.materials < 5 || state.isGameOver;
   const pct = Math.max(0, (state.coreHp / state.maxCoreHp) * 100);
   coreHpBar.style.width = `${pct}%`;
   coreHpText.textContent = `${Math.max(0, Math.ceil(state.coreHp))}/${state.maxCoreHp}`;
@@ -607,6 +612,16 @@ btnAutoWave.addEventListener('click', () => {
 btnMute.addEventListener('click', () => {
   sfx.muted = !sfx.muted;
   btnMute.innerHTML = sfx.muted ? ICONS.soundOff : ICONS.soundOn;
+});
+
+// Konversi material → gold (N-207)
+btnConvert.addEventListener('click', () => {
+  if (state.materials < 5 || state.isGameOver) return;
+  state.materials -= 5;
+  earnGold(50);
+  eventBanner.textContent = '5 material → $50';
+  sfx.sell();
+  updateHUD();
 });
 
 btnPause.addEventListener('click', () => {
@@ -1104,6 +1119,7 @@ document.getElementById('btn-restart').addEventListener('click', () => {
   state.speed = 1;
   state.kills = 0;
   state.goldEarned = 0;
+  state.materials = 0;
   state.lastSurviveBonus = 0;
   state.timeOfDay = 0;
   heroSystem.ultMeter = 0;
@@ -1157,6 +1173,11 @@ function onReward(r) {
   if (r > 0) {
     state.kills += 1;
     earnGold(r);
+    // Materials drop (N-207): peluang dari zombie, lebih banyak dari zombie besar
+    const matChance = 0.3 + Math.min(0.3, r / 200);
+    if (Math.random() < matChance) {
+      state.materials += 1;
+    }
     // Hero XP (setiap kill)
     heroSystem.gainXp(Math.max(2, Math.round(r * 0.5)), (lvl, maxHp) => {
       eventBanner.textContent = `Hero naik ke level ${lvl}! Max HP ${maxHp}`;

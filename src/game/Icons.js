@@ -37,6 +37,7 @@ export const ICONS = {
   question: `<svg ${S} ${stroke('#94a3b8')}><circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.5a2.5 2.5 0 015 0c0 1.5-2 1.6-2 3"/><circle cx="12" cy="16" r="0.7" fill="#94a3b8"/></svg>`,
   close: `<svg ${S} ${stroke('#94a3b8')}><path d="M6 6l12 12M18 6L6 18"/></svg>`,
   gold: `<svg ${S} ${stroke('#fbbf24')} ${fillish('#fbbf24')}><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v9M8.5 10h7M8.5 14h7"/></svg>`,
+  material: `<svg ${S} ${stroke('#94a3b8')} ${fillish('#94a3b8')}><ellipse cx="12" cy="18" rx="7" ry="2" fill="#000" fill-opacity="0.2" stroke="none"/><path d="M5 12c0-3 3-6 7-6s7 3 7 6-3 6-7 6-7-3-7-6z"/><path d="M12 6v12M7.5 9c1.2 1 3.3 1.5 4.5 1.5M7.5 15c1.2-1 3.3-1.5 4.5-1.5"/></svg>`,
   core: `<svg ${S} ${stroke('#38bdf8')} ${fillish('#38bdf8')}><path d="M12 3l8 4.5V16c0 4.5-3.2 7.2-8 8.5-4.8-1.3-8-4-8-8.5V7.5z"/><path d="M12 8v9M8.5 10.5h7M8.5 14.5h7"/></svg>`,
   wave: `<svg ${S} ${stroke('#ef4444')} ${fillish('#ef4444')}><path d="M12 3l8 4v6c0 4.5-3.2 7.2-8 8.5-4.8-1.3-8-4-8-8.5V7z"/><path d="M12 7v6M8.5 9h7"/></svg>`,
   war: `<svg ${S} ${stroke('#f87171')} ${fillish('#f87171')}><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17"/><path d="M12 3.5a8.5 8.5 0 010 17"/></svg>`,
