@@ -128,9 +128,21 @@ export function createWorld(scene, theme = 'forest') {
   paintGround();
 
   const groundTex = new THREE.CanvasTexture(canvas);
+  // Bump map: noise halus agar tanah tampak berbukit (real 3D tanpa ubah geometri)
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = 256;
+  bumpCanvas.height = 256;
+  const bctx = bumpCanvas.getContext('2d');
+  const bImg = bctx.createImageData(256, 256);
+  for (let i = 0; i < bImg.data.length; i += 4) {
+    const n = 60 + Math.floor(Math.random() * 60);
+    bImg.data[i] = n; bImg.data[i+1] = n; bImg.data[i+2] = n; bImg.data[i+3] = 255;
+  }
+  bctx.putImageData(bImg, 0, 0);
+  const bumpTex = new THREE.CanvasTexture(bumpCanvas);
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(130, 130),
-    new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95 })
+    new THREE.MeshStandardMaterial({ map: groundTex, bumpMap: bumpTex, bumpScale: 0.6, roughness: 0.95 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -234,6 +246,22 @@ export function createWorld(scene, theme = 'forest') {
       scene.add(tree);
       swayObjects.push({ obj: tree, phase: Math.random() * Math.PI * 2 });
     }
+  }
+
+  // Ground detail: rumpun rumput kecil tersebar (kedalaman & tekstur)
+  for (let i = 0; i < 120; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 4 + Math.random() * 55;
+    const tuft = new THREE.Group();
+    const bladeN = 3 + Math.floor(Math.random() * 3);
+    for (let b = 0; b < bladeN; b++) {
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3 + Math.random() * 0.2, 4), leafMat);
+      blade.position.set((Math.random() - 0.5) * 0.3, 0.15, (Math.random() - 0.5) * 0.3);
+      blade.rotation.z = (Math.random() - 0.5) * 0.6;
+      tuft.add(blade);
+    }
+    tuft.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+    scene.add(tuft);
   }
 
   return {
