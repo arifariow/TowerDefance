@@ -595,7 +595,7 @@ export class TurretSystem {
           for (const z of [...this.zombieSystem.zombies]) {
             if (z.group.position.distanceTo(p.target.group.position) <= p.aoe) {
               if (p.slow) this.zombieSystem.applySlow(z, 2.5);
-              const reward = this.zombieSystem.damageZombie(z, p.dmg);
+              const reward = this.zombieSystem.damageZombie(z, p.dmg, p.dmgType);
               if (reward > 0) {
                 onGoldEarned(reward);
                 if (onKill) onKill(z);
@@ -604,7 +604,7 @@ export class TurretSystem {
           }
         } else {
           if (p.slow) this.zombieSystem.applySlow(p.target, 2.5);
-          const reward = this.zombieSystem.damageZombie(p.target, p.dmg);
+          const reward = this.zombieSystem.damageZombie(p.target, p.dmg, p.dmgType);
           if (reward > 0) {
             onGoldEarned(reward);
             if (onKill) onKill(p.target);
