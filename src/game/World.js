@@ -228,13 +228,15 @@ export function createWorld(scene, theme = 'forest') {
     if (i % 3 === 0) {
       // Rock cluster
       const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + Math.random() * 0.7, 0), rockMat);
-      rock.position.set(x, 0.5, z);
+      rock.position.set(x, 0.4 + Math.random() * 0.5, z);
       rock.rotation.set(Math.random(), Math.random(), 0);
+      rock.scale.set(1, 0.6 + Math.random() * 0.6, 1);
       rock.castShadow = true;
       scene.add(rock);
     } else {
-      // Swaying tree
+      // Swaying tree (dengan variasi tinggi & skala)
       const tree = new THREE.Group();
+      const treeScale = 0.75 + Math.random() * 0.6;
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 1.4, 6), trunkMat);
       trunk.position.y = 0.7;
       trunk.castShadow = true;
@@ -242,6 +244,7 @@ export function createWorld(scene, theme = 'forest') {
       leaves.position.y = 2.25;
       leaves.castShadow = true;
       tree.add(trunk, leaves);
+      tree.scale.setScalar(treeScale);
       tree.position.set(x, 0, z);
       scene.add(tree);
       swayObjects.push({ obj: tree, phase: Math.random() * Math.PI * 2 });
