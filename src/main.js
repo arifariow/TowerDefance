@@ -10,6 +10,7 @@ import { EventSystem } from './game/EventSystem.js';
 import { EconomySystem, ECONOMY_CONFIGS } from './game/EconomySystem.js';
 import { sfx } from './game/SoundFX.js';
 import { ICONS } from './game/Icons.js';
+import { WeatherSystem } from './game/WeatherSystem.js';
 
 // ===== Error boundary: cegah layar putih =====
 window.addEventListener('error', (e) => {
@@ -77,6 +78,7 @@ const turretSystem = new TurretSystem(scene, zombieSystem, effectsSystem);
 const heroSystem = new HeroSystem(scene, zombieSystem, effectsSystem, wallSystem);
 const eventSystem = new EventSystem();
 const economySystem = new EconomySystem(scene);
+const weatherSystem = new WeatherSystem(scene, effectsSystem);
 // Zombie perlu referensi hero & economy untuk menyerangnya (set setelah semuanya ada)
 zombieSystem.heroSystem = heroSystem;
 zombieSystem.economySystem = economySystem;
@@ -135,6 +137,14 @@ const DIFFICULTY = {
     twilight: true
   }
 };
+
+// Biome bonus per map (N-217)
+const BIOME_BONUS = {
+  forest: { incomeMult: 1.10, label: 'Hutan: income +10%' },
+  desert: { fireDmgMult: 1.25, label: 'Gurun: fire dmg +25%' },
+  snow: { slowBonus: 0.2, label: 'Salju: slow +20%' }
+};
+let biomeBonus = BIOME_BONUS.forest;
 
 // Game State
 const state = {
@@ -401,6 +411,8 @@ function updateHUD() {
     const phase = t < 0.25 ? '☀' : t < 0.5 ? '🌇' : t < 0.75 ? '☾' : '🌅';
     dpEl.textContent = phase;
   }
+  const biomeEl = document.getElementById('biome-tag');
+  if (biomeEl) biomeEl.textContent = biomeBonus.label || '';
   btnNextWave.disabled = state.waveActive || state.isGameOver;
   btnNextWave.textContent = state.waveActive ? 'Fighting...' : 'Start';
 
@@ -578,6 +590,7 @@ document.querySelectorAll('.weapon-btn[data-theme]').forEach((btn) => {
     btn.classList.add('active');
     theme = btn.dataset.theme;
     world.setTheme(theme);
+    biomeBonus = BIOME_BONUS[theme] || BIOME_BONUS.forest;
     // Set jumlah jalur spawn zombie sesuai layout map
     const layoutCount = { forest: 5, desert: 4, snow: 6 }[theme] || 5;
     zombieSystem.roadCount = layoutCount;
@@ -933,6 +946,7 @@ document.getElementById('btn-restart').addEventListener('click', () => {
   zombieSystem.clearAll();
   turretSystem.clearAll();
   effectsSystem.clearAll();
+  weatherSystem.clearAll();
   economySystem.clearAll();
   eventSystem.activeEvent = null;
   heroSystem.moveTo(new THREE.Vector3(0, 0, 4.5));
@@ -1262,6 +1276,7 @@ function animate(now) {
   world.update(dt, elapsed);
   effectsSystem.update(dt);
   effectsSystem.computeShake();
+  weatherSystem.update(dt);
   drawMiniMap();
 
   // ===== Day / Night cycle (G-099) =====
@@ -1291,7 +1306,7 @@ function animate(now) {
   const buffs = eventSystem.activeBuffs;
   const turretOpts = {
     fireRateMult: eventSystem.getBuff('turretFireRate') ? 1.35 : 1,
-    dmgMult: eventSystem.getBuff('turretDmg') ? 1.4 : 1
+    dmgMult: (eventSystem.getBuff('turretDmg') ? 1.4 : 1) * weatherSystem.getTurretDmgBonus() * (biomeBonus.fireDmgMult || 1)
   };
   const heroOpts = {
     fireRateMult: (eventSystem.getBuff('heroFury') ? 1.4 : 1) * (heroSystem.ultActive ? 1.8 : 1),
@@ -1312,7 +1327,7 @@ function animate(now) {
     }
   };
   const zombieOpts = {
-    speedMult: (DIFFICULTY[difficulty].enemySpeedMult) * (eventSystem.getBuff('zombieSpeed') ? 1.25 : 1)
+    speedMult: (DIFFICULTY[difficulty].enemySpeedMult) * (eventSystem.getBuff('zombieSpeed') ? 1.25 : 1) * weatherSystem.getSpeedPenalty()
   };
   // Zombie lebih agresif di malam
   zombieSystem.nightFactor = 1 + Math.sin(state.timeOfDay * Math.PI) * 0.25;
@@ -1329,7 +1344,7 @@ function animate(now) {
     // Passive income from Resource Core
     incomeAccum += dt;
     if (incomeAccum >= 1.0) {
-      let inc = state.incomePerSec;
+      let inc = state.incomePerSec * (biomeBonus.incomeMult || 1);
       if (buffs.incomeHalf) inc *= 0.5;
       state.gold += inc;
       incomeAccum -= 1.0;
