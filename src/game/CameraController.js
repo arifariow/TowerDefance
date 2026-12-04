@@ -2,16 +2,16 @@ import * as THREE from 'three';
 
 const POV_PRESETS = {
   war: {
-    pos: new THREE.Vector3(0, 28, 32),
-    lookAt: new THREE.Vector3(0, 0, -2)
+    pos: new THREE.Vector3(0, 24, 38),
+    lookAt: new THREE.Vector3(0, 0, -3)
   },
   defense: {
-    pos: new THREE.Vector3(0, 22, 18),
-    lookAt: new THREE.Vector3(0, 0, 0)
+    pos: new THREE.Vector3(0, 12, 16),
+    lookAt: new THREE.Vector3(0, 0.5, 0)
   },
   resource: {
-    pos: new THREE.Vector3(0, 11, 10),
-    lookAt: new THREE.Vector3(0, 1.2, 0)
+    pos: new THREE.Vector3(0, 8, 9),
+    lookAt: new THREE.Vector3(0, 1.4, 0)
   }
 };
 

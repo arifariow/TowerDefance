@@ -51,23 +51,34 @@ const renderer = (() => {
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
 container.appendChild(renderer.domElement);
 
-// Lighting
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+// Lighting — setup lebih sinematik & 'real 3D'
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.45);
 scene.add(ambientLight);
-const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
-dirLight.position.set(18, 32, 16);
+// Hemisphere: langit vs tanah (gradasi alami)
+const hemiLight = new THREE.HemisphereLight(0xbfd8ff, 0x3a2a1a, 0.55);
+scene.add(hemiLight);
+const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.25);
+dirLight.position.set(18, 34, 16);
 dirLight.castShadow = true;
-dirLight.shadow.mapSize.set(1024, 1024);
-dirLight.shadow.camera.near = 5;
-dirLight.shadow.camera.far = 80;
-const d = 32;
+dirLight.shadow.mapSize.set(2048, 2048);
+dirLight.shadow.camera.near = 1;
+dirLight.shadow.camera.far = 90;
+dirLight.shadow.bias = -0.0005;
+const d = 38;
 dirLight.shadow.camera.left = -d;
 dirLight.shadow.camera.right = d;
 dirLight.shadow.camera.top = d;
 dirLight.shadow.camera.bottom = -d;
 scene.add(dirLight);
+// Fill light halus dari sisi berlawanan (kurangi kontras keras)
+const fillLight = new THREE.DirectionalLight(0x9ab8e8, 0.35);
+fillLight.position.set(-20, 12, -18);
+scene.add(fillLight);
 
 let theme = 'forest';
 const world = createWorld(scene, theme);
@@ -862,6 +873,9 @@ function applyDayNight() {
     0.92 + 0.08 * dayAmount,
     0.85 + 0.15 * dayAmount
   );
+  // Hemi & fill ikut meredup di malam
+  hemiLight.intensity = 0.15 + 0.4 * dayAmount;
+  fillLight.intensity = 0.08 + 0.27 * dayAmount;
 }
 
 document.querySelectorAll('.weapon-btn[data-diff]').forEach((btn) => {
