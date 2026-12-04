@@ -4,7 +4,11 @@ export const ECONOMY_CONFIGS = {
   farm: { name: 'Farm', cost: 60, income: 2, color: 0x65a30d },
   house: { name: 'Rumah', cost: 100, income: 4, color: 0xd97706 },
   shop: { name: 'Toko', cost: 160, income: 7, color: 0x0284c7 },
-  bank: { name: 'Bank', cost: 240, income: 12, color: 0x10b981 }
+  bank: { name: 'Bank', cost: 240, income: 12, color: 0x10b981 },
+  // Bangunan energi & penyimpanan (N-207 / baru)
+  solar: { name: 'Panel Surya', cost: 80, income: 3, color: 0xfacc15 },
+  generator: { name: 'Generator', cost: 150, income: 7, color: 0xfb923c },
+  battery: { name: 'Battery', cost: 200, income: 10, color: 0x2dd4bf }
 };
 
 /**
@@ -67,6 +71,76 @@ export class EconomySystem {
       );
       awning.position.y = 1.25;
       group.add(base, awning);
+    }
+    // ===== Bangunan energi & penyimpanan =====
+    if (kind === 'solar') {
+      // Panel surya: tiang + panel miring
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.1, 1.0, 8),
+        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.4, roughness: 0.6 })
+      );
+      pole.position.y = 0.5;
+      group.add(pole);
+      const panel = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.08, 1.0),
+        new THREE.MeshStandardMaterial({ color: cfg.color, roughness: 0.4, metalness: 0.3 })
+      );
+      panel.position.y = 1.05;
+      panel.rotation.x = -0.4;
+      group.add(panel);
+      // garis sel
+      for (let i = -0.6; i <= 0.6; i += 0.4) {
+        const line = new THREE.Mesh(
+          new THREE.BoxGeometry(0.03, 0.12, 0.9),
+          new THREE.MeshBasicMaterial({ color: 0x1e293b })
+        );
+        line.position.set(i, 1.06, 0);
+        line.rotation.x = -0.4;
+        group.add(line);
+      }
+    } else if (kind === 'generator') {
+      // Generator: kotak + cerobong
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(1.4, 0.9, 1.2),
+        new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.7 })
+      );
+      body.position.y = 0.55;
+      group.add(body);
+      const vent = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.3, 0.8, 10),
+        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.5 })
+      );
+      vent.position.y = 1.4;
+      group.add(vent);
+      const knob = new THREE.Mesh(
+        new THREE.SphereGeometry(0.2, 8, 6),
+        new THREE.MeshBasicMaterial({ color: cfg.color })
+      );
+      knob.position.set(0.4, 0.55, 0.6);
+      group.add(knob);
+    } else if (kind === 'battery') {
+      // Battery: silinder besar + indikator
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.8, 0.85, 1.5, 14),
+        new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.4, metalness: 0.4 })
+      );
+      body.position.y = 0.85;
+      group.add(body);
+      const top = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.3, 0.35, 0.3, 12),
+        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4 })
+      );
+      top.position.y = 1.75;
+      group.add(top);
+      // strip indikator cahaya
+      for (let i = 0; i < 4; i++) {
+        const seg = new THREE.Mesh(
+          new THREE.BoxGeometry(0.5, 0.12, 0.06),
+          new THREE.MeshBasicMaterial({ color: i < 3 ? 0x34d399 : 0x4ade80 })
+        );
+        seg.position.set(0, 0.5 + i * 0.28, 0.82);
+        group.add(seg);
+      }
     }
     return group;
   }
