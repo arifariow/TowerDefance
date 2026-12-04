@@ -632,7 +632,8 @@ function updateHUD() {
   coreHpText.textContent = `${Math.max(0, Math.ceil(state.coreHp))}/${state.maxCoreHp}`;
   const coreCost = Math.round(80 * Math.pow(1.45, state.coreLevel - 1));
   btnUpgCore.textContent = `Core + ($${coreCost})`;
-  waveEl.textContent = `Wave ${state.wave} / 99999` + (state.mode === 'survive' ? ' · Survive' : state.mode === 'bossrush' ? ' · Boss Rush' : '') + (waveTheme(state.wave) ? ' ' + waveTheme(state.wave) : '');
+  const wTheme = waveTheme(state.wave);
+  waveEl.textContent = `Wave ${state.wave} / 99999` + (state.mode === 'survive' ? ' · Survive' : state.mode === 'bossrush' ? ' · Boss Rush' : '') + (wTheme ? ' ' + wTheme : '');
   if (killEl) killEl.textContent = `☠ ${state.kills}`;
   const dpEl = document.getElementById('dayphase');
   if (dpEl) {
@@ -1719,6 +1720,7 @@ let povOverlayTimer = 0;
 let lastPovZombieCount = -1;
 let hitStopTimer = 0;
 let bankInterestAccum = 0;
+let coreHitTimer = null;
 
 function animate(now) {
   requestAnimationFrame(animate);
@@ -1841,6 +1843,11 @@ function animate(now) {
 
     zombieSystem.update(dt, (dmg) => {
       state.coreHp -= dmg;
+      // Feedback saat core kena: shake ringan + flash merah
+      effectsSystem.addShake(0.25);
+      document.body.classList.add('core-hit');
+      clearTimeout(coreHitTimer);
+      coreHitTimer = setTimeout(() => document.body.classList.remove('core-hit'), 150);
       if (state.coreHp <= 0) {
         state.coreHp = 0;
         state.isGameOver = true;
