@@ -13,7 +13,9 @@ const ZOMBIE_TYPES = {
   leaper: { hp: 45, speed: 4.8, dmg: 16, reward: 22, color: 0xf59e0b, scale: 0.9, leap: true, leapRange: 5 },
   shaman: { hp: 90, speed: 3.0, dmg: 10, reward: 45, color: 0x0ea5e9, scale: 1.1, aura: true, auraRange: 6 },
   acid: { hp: 50, speed: 3.6, dmg: 15, reward: 24, color: 0x84cc16, scale: 1.0, ranged: true, range: 10, acid: true },
-  ghost: { hp: 60, speed: 3.4, dmg: 20, reward: 30, color: 0xa5b4fc, scale: 1.0, phase: true, phaseCd: 3.0 }
+  ghost: { hp: 60, speed: 3.4, dmg: 20, reward: 30, color: 0xa5b4fc, scale: 1.0, phase: true, phaseCd: 3.0 },
+  // ===== FLYER (D-066) — terbang, mengabaikan tembok/bangunan =====
+  flyer: { hp: 40, speed: 4.4, dmg: 12, reward: 18, color: 0xf472b6, scale: 0.95, fly: true, flyHeight: 2.6 }
 };
 
 /**
