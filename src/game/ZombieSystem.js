@@ -284,6 +284,11 @@ export class ZombieSystem {
   killZombie(z) {
     this.scene.remove(z.group);
     this.zombies = this.zombies.filter((item) => item !== z);
+    // Death burst universal: percikan darah/gore (bukan cuma exploder)
+    if (this.effectsSystem) {
+      this.effectsSystem.spawnBurst(z.group.position, z.fly ? 0xf472b6 : 0x7f1d1d, 10, 5);
+      if (z.type === 'boss') this.effectsSystem.addShake(0.5);
+    }
     // Exploder / boss / tank: ledakan AoE
     if (z.explodes && this.effectsSystem) {
       this.effectsSystem.spawnBurst(z.group.position, 0xef4444, 18, 7);
