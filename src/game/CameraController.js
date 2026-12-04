@@ -46,6 +46,13 @@ export class CameraController {
     this.targetLookAt.copy(POV_PRESETS[pov].lookAt);
   }
 
+  resetToPreset() {
+    this.zoomOffset = 0;
+    this.panOffset.set(0, 0, 0);
+    this.targetPos.copy(POV_PRESETS[this.currentPov].pos);
+    this.targetLookAt.copy(POV_PRESETS[this.currentPov].lookAt);
+  }
+
   swipe(direction) {
     const idx = POV_ORDER.indexOf(this.currentPov);
     const nextIdx = (idx + direction + POV_ORDER.length) % POV_ORDER.length;

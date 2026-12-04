@@ -392,6 +392,7 @@ M5 — Meta & Longevity (achievement, prestige, n, mods): ID 901-999+
 - [ ] N-218 cinematics: slow-mo saat kill terakhir wave + zoom dramatis
 
 ## M12 — Performa & Kualitas
+- [x] N-223 optimasi deploy Vercel: vendor Three.js dipisah via rolldown codeSplitting (app 25KB gzip + vendor 135KB gzip, ter-cache terpisah), vercel.json dengan SPA rewrite + Cache-Control immutable untuk /assets & no-cache untuk index.html
 - [ ] N-219 object pooling: reuse mesh zombie/projectile (hemat GC)
 - [ ] N-220 LOD: mesh detail turun untuk zombie jauh / small viewport
 - [ ] N-221 frustum culling manual untuk overlay POV (hanya entitas dalam layar)

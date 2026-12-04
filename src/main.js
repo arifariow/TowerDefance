@@ -950,6 +950,11 @@ const KEY_TOOL = {
   q: 'wall', w: 'mg', e: 'cannon', r: 'frost', t: 'laser',
   y: 'flame', u: 'sniper', i: 'inspect', h: 'hero'
 };
+function cyclePov() {
+  const next = camCtrl.swipe(1);
+  eventBanner.textContent = `POV: ${next === 'war' ? 'War' : next === 'defense' ? 'Defense' : 'Resource'}`;
+  updateHUD();
+}
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
@@ -960,6 +965,9 @@ window.addEventListener('keydown', (e) => {
   }
   if (k === 'p') { btnPause.click(); return; }
   if (k === 'm') { btnMute.click(); return; }
+  if (k === 'b') { const rb = document.getElementById('btn-repair-all'); if (rb && !rb.disabled) rb.click(); return; }
+  if (k === 'c') { camCtrl.resetToPreset(); return; }
+  if (k === 'k') { cyclePov(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (KEY_TOOL[k]) {
     const btn = document.querySelector(`.tool-btn[data-tool="${KEY_TOOL[k]}"]`);
