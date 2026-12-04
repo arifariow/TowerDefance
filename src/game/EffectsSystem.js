@@ -13,6 +13,10 @@ export class EffectsSystem {
     this.floaters = [];
     this.shake = 0;
     this.shakeDecay = 4;
+    // Pools (anti-GC)
+    this._particlePool = [];
+    this._ringPool = [];
+    this._floaterPool = [];
   }
 
   addFloater(pos, text, color = 0xffffff, size = 1) {
@@ -52,23 +56,42 @@ export class EffectsSystem {
   }
 
   spawnRing(pos, color, maxRadius = 3.2) {
-    const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(0.3, 0.55, 24),
-      new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-    );
-    mesh.rotation.x = -Math.PI / 2;
+    let mesh = this._ringPool.pop();
+    if (!mesh) {
+      mesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.3, 0.55, 24),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      mesh.rotation.x = -Math.PI / 2;
+    } else {
+      mesh.material.color.setHex(color);
+      mesh.material.opacity = 0.85;
+    }
+    mesh.visible = true;
     mesh.position.set(pos.x, 0.1, pos.z);
+    mesh.scale.setScalar(1);
     this.scene.add(mesh);
     this.rings.push({ mesh, life: 0.35, maxLife: 0.35, maxRadius });
   }
 
   spawnBurst(pos, color, count = 8, speed = 5) {
-    const geo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
-    const mat = new THREE.MeshBasicMaterial({ color });
+    const matKey = 'm' + color.toString(16);
+    let mat = this._matCache && this._matCache[matKey];
+    if (!mat) {
+      mat = new THREE.MeshBasicMaterial({ color });
+      this._matCache = this._matCache || {};
+      this._matCache[matKey] = mat;
+    }
+    const geo = this._burstGeo || (this._burstGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16));
 
     for (let i = 0; i < count; i++) {
-      const mesh = new THREE.Mesh(geo, mat);
+      let mesh = this._particlePool.pop();
+      if (!mesh) {
+        mesh = new THREE.Mesh(geo, mat);
+      }
+      mesh.material = mat;
       mesh.position.copy(pos);
+      mesh.visible = true;
       this.scene.add(mesh);
 
       const angle = Math.random() * Math.PI * 2;
@@ -136,6 +159,8 @@ export class EffectsSystem {
       p.life -= dt;
       if (p.life <= 0) {
         this.scene.remove(p.mesh);
+        p.mesh.visible = false;
+        this._particlePool.push(p.mesh);
         this.particles.splice(i, 1);
         continue;
       }
@@ -168,6 +193,8 @@ export class EffectsSystem {
       r.life -= dt;
       if (r.life <= 0) {
         this.scene.remove(r.mesh);
+        r.mesh.visible = false;
+        this._ringPool.push(r.mesh);
         this.rings.splice(i, 1);
         continue;
       }
@@ -185,6 +212,17 @@ export class EffectsSystem {
       this.scene.remove(f.sprite);
       f.sprite.material.dispose();
     }
+    // dispose pooled resources sekali (pencegah memory leak)
+    if (this._burstGeo) this._burstGeo.dispose();
+    if (this._matCache) {
+      for (const m of Object.values(this._matCache)) m.dispose();
+      this._matCache = null;
+    }
+    for (const m of this._particlePool) { m.geometry && m.geometry.dispose(); }
+    for (const m of this._ringPool) { m.material.dispose(); }
+    this._particlePool = [];
+    this._ringPool = [];
+    this._floaterPool = [];
     this.particles = [];
     this.rings = [];
     this.projectiles = [];

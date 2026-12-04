@@ -130,6 +130,8 @@ export class TurretSystem {
     this.projectiles = [];
     this.beams = [];
     this._time = 0;
+    this._projPool = [];
+    this._trailPool = [];
   }
 
   addTurret(typeKey, pos) {
@@ -390,10 +392,17 @@ export class TurretSystem {
   }
 
   spawnProjectile(turret, target, dmgMult = 1) {
-    const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(turret.aoe > 0 ? 0.24 : 0.14, 8, 8),
-      new THREE.MeshBasicMaterial({ color: turret.projColor })
-    );
+    let mesh = this._projPool.pop();
+    if (!mesh) {
+      mesh = new THREE.Mesh(
+        new THREE.SphereGeometry(turret.aoe > 0 ? 0.24 : 0.14, 8, 8),
+        new THREE.MeshBasicMaterial({ color: turret.projColor })
+      );
+    } else {
+      mesh.material.color.setHex(turret.projColor);
+      mesh.scale.setScalar(1);
+    }
+    mesh.visible = true;
     mesh.position.copy(turret.group.position).add(new THREE.Vector3(0, 0.95, 0));
     this.scene.add(mesh);
 
@@ -415,17 +424,39 @@ export class TurretSystem {
     if (p.trailTimer <= 0) {
       p.trailTimer = 0.03;
       if (!p.trail) {
-        p.trail = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.035, 0.035, 1, 5),
-          new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.75 })
-        );
-        p.trail.rotation.x = Math.PI / 2;
-        this.scene.add(p.trail);
+        let trail = this._trailPool.pop();
+        if (!trail) {
+          trail = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.035, 0.035, 1, 5),
+            new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.75 })
+          );
+          trail.rotation.x = Math.PI / 2;
+        }
+        trail.visible = true;
+        this.scene.add(trail);
+        p.trail = trail;
       }
       p.trail.position.copy(p.mesh.position);
       p.trail.rotation.z = Math.atan2(p.mesh.position.x - (p.prevX || p.mesh.position.x), p.mesh.position.z - (p.prevZ || p.mesh.position.z));
       p.prevX = p.mesh.position.x;
       p.prevZ = p.mesh.position.z;
+    }
+  }
+
+  _releaseProjectile(p) {
+    this.scene.remove(p.mesh);
+    p.mesh.visible = false;
+    p.mesh.scale.setScalar(1);
+    this._projPool.push(p.mesh);
+    this._releaseTrail(p);
+  }
+
+  _releaseTrail(p) {
+    if (p.trail) {
+      this.scene.remove(p.trail);
+      p.trail.visible = false;
+      this._trailPool.push(p.trail);
+      p.trail = null;
     }
   }
 
@@ -522,7 +553,7 @@ export class TurretSystem {
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       if (!this.zombieSystem.zombies.includes(p.target)) {
-        this.scene.remove(p.mesh);
+        this._releaseProjectile(p);
         this.projectiles.splice(i, 1);
         continue;
       }
@@ -563,8 +594,8 @@ export class TurretSystem {
             if (onKill) onKill(p.target);
           }
         }
-        if (p.trail) { this.scene.remove(p.trail); p.trail = null; }
-        this.scene.remove(p.mesh);
+        if (p.trail) { this._releaseTrail(p); }
+        this._releaseProjectile(p);
         this.projectiles.splice(i, 1);
       } else {
         dir.normalize();
@@ -674,6 +705,10 @@ export class TurretSystem {
     for (const t of this.turrets) this.scene.remove(t.group);
     for (const p of this.projectiles) this.scene.remove(p.mesh);
     for (const b of this.beams) this.scene.remove(b.mesh);
+    for (const m of this._projPool) { m.geometry && m.geometry.dispose(); m.material && m.material.dispose(); }
+    for (const m of this._trailPool) { m.geometry && m.geometry.dispose(); m.material && m.material.dispose(); }
+    this._projPool = [];
+    this._trailPool = [];
     this.turrets = [];
     this.projectiles = [];
     this.beams = [];
