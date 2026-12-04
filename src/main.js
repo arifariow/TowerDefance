@@ -505,7 +505,7 @@ function getTodayKey() { return new Date().toISOString().slice(0, 10); }
 function getDaily() {
   const m = loadMeta();
   if (m.dailyDate === getTodayKey() && m.daily) return m.daily;
-  const d = DAILY_POOL[Math.floor(Math.random() * DAILY_POOL.length)];
+  const d = { ...DAILY_POOL[Math.floor(Math.random() * DAILY_POOL.length)] }; // clone: hindari bocor ke pool
   m.daily = d;
   m.dailyDate = getTodayKey();
   saveMeta(m);
