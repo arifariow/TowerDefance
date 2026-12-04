@@ -1162,13 +1162,19 @@ let elapsed = 0;
 let incomeAccum = 0;
 let povOverlayTimer = 0;
 let lastPovZombieCount = -1;
+let hitStopTimer = 0;
 
 function animate(now) {
   requestAnimationFrame(animate);
   const rawDt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   // Pause halts sim but still renders + camera tween
-  const dt = state.paused ? 0 : rawDt * state.speed;
+  // Hit-stop: tahan simulasi sesaat (micro-freeze) lalu lanjut
+  let dt = state.paused ? 0 : rawDt * state.speed;
+  if (hitStopTimer > 0) {
+    hitStopTimer -= rawDt;
+    dt = 0;
+  }
   elapsed += dt;
 
   camCtrl.update(rawDt);
@@ -1253,7 +1259,12 @@ function animate(now) {
       updateHUD();
     }, zombieOpts);
 
-    turretSystem.update(dt, onReward, turretOpts);
+    turretSystem.update(dt, onReward, { ...turretOpts, onKill: (z) => {
+      // Hit-stop: micro-freeze singkat saat kill (juicy), tidak saat pause/slowmo manual
+      if (state.speed === 1 && !state.paused) {
+        hitStopTimer = Math.max(hitStopTimer, 0.04);
+      }
+    } });
     heroSystem.update(dt, onReward, heroOpts);
 
     // Animasi aksesoris upgrade (bob/rotasi kecil)

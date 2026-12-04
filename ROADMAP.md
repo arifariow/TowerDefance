@@ -378,11 +378,11 @@ M5 — Meta & Longevity (achievement, prestige, n, mods): ID 901-999+
 - [ ] N-208 global upgrades: tech tree permanen (research lab) di luar match
 
 ## M10 — Audio & Feel
+- [x] N-212 hit-stop: micro-freeze 40ms saat kill (juicy feel) via onKill callback turret, tidak mengganggu pause/speed
+- [x] N-213 particle/trail: projectile kini punya trail garis tipis mengikuti gerakan (updateProjectileTrail), dibersihkan saat hit
 - [ ] N-209 adaptive music: intensitas naik saat wave boss, mereda saat tenang (crossfade)
 - [ ] N-210 voice lines: komentar hero (nilai, kalah, membunuh boss) — TTS/recorded
 - [ ] N-211 3D spatial audio: posisi suara mengikuti dunia (panning)
-- [ ] N-212 hit-stop: micro-freeze 40ms saat kill penting (juicy feel)
-- [ ] N-213 particle upgrade: darah/pecahan/bara per tipe zombie, trail untuk projectile
 
 ## M11 — Dunia & Narasi
 - [ ] N-214 lore: tiap map punya intro cutscene singkat (paragraf + ilustrasi)

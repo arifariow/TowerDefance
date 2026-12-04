@@ -310,13 +310,37 @@ export class TurretSystem {
       speed: 24,
       dmg: Math.round(turret.dmg * dmgMult),
       aoe: turret.aoe,
-      slow: turret.slow
+      slow: turret.slow,
+      trail: null,
+      trailTimer: 0
     });
+  }
+
+  // Tambah trail garis tipis untuk projectile (juicy)
+  updateProjectileTrail(p, dt) {
+    p.trailTimer -= dt;
+    if (p.trailTimer <= 0) {
+      p.trailTimer = 0.03;
+      if (!p.trail) {
+        p.trail = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.035, 0.035, 1, 5),
+          new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.75 })
+        );
+        p.trail.rotation.x = Math.PI / 2;
+        this.scene.add(p.trail);
+      }
+      p.trail.position.copy(p.mesh.position);
+      p.trail.rotation.z = Math.atan2(p.mesh.position.x - (p.prevX || p.mesh.position.x), p.mesh.position.z - (p.prevZ || p.mesh.position.z));
+      p.prevX = p.mesh.position.x;
+      p.prevZ = p.mesh.position.z;
+    }
   }
 
   update(dt, onGoldEarned, opts = {}) {
     const fireRateMult = opts.fireRateMult || 1;
     const dmgMult = opts.dmgMult || 1;
+    const onKill = opts.onKill || null;
+    this._lastOnKill = onKill;
     for (const t of this.turrets) {
       if (t.cooldown > 0) t.cooldown -= dt;
       if (t.spinner) t.spinner.rotation.y += dt * 2.5;
@@ -414,19 +438,27 @@ export class TurretSystem {
             if (z.group.position.distanceTo(p.target.group.position) <= p.aoe) {
               if (p.slow) this.zombieSystem.applySlow(z, 2.5);
               const reward = this.zombieSystem.damageZombie(z, p.dmg);
-              if (reward > 0) onGoldEarned(reward);
+              if (reward > 0) {
+                onGoldEarned(reward);
+                if (onKill) onKill(z);
+              }
             }
           }
         } else {
           if (p.slow) this.zombieSystem.applySlow(p.target, 2.5);
           const reward = this.zombieSystem.damageZombie(p.target, p.dmg);
-          if (reward > 0) onGoldEarned(reward);
+          if (reward > 0) {
+            onGoldEarned(reward);
+            if (onKill) onKill(p.target);
+          }
         }
+        if (p.trail) { this.scene.remove(p.trail); p.trail = null; }
         this.scene.remove(p.mesh);
         this.projectiles.splice(i, 1);
       } else {
         dir.normalize();
         p.mesh.position.addScaledVector(dir, p.speed * dt);
+        this.updateProjectileTrail(p, dt);
       }
     }
 
@@ -465,7 +497,10 @@ export class TurretSystem {
       this.effectsSystem.spawnBurst(end, 0xe879f9, 5, 3);
     }
     const reward = this.zombieSystem.damageZombie(target, Math.round(turret.dmg * dmgMult));
-    if (reward > 0) onGoldEarned(reward);
+    if (reward > 0) {
+      onGoldEarned(reward);
+      if (this._lastOnKill) this._lastOnKill(target);
+    }
   }
 
   clearAll() {
