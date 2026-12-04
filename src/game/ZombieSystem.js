@@ -165,6 +165,12 @@ export class ZombieSystem {
 
     const scaleHp = this.currentWaveScale || 1;
     const maxHp = Math.round(cfg.hp * scaleHp);
+    // Elite affix (N-200): unlock gel bertahap, pilih acak
+    let affix = null;
+    if (this.currentWaveScale >= 15 && Math.random() < 0.18) {
+      const pool = ['berserk', 'regen', 'exploder', 'armor', 'bloodlust'];
+      affix = pool[Math.floor(Math.random() * pool.length)];
+    }
     this.zombies.push({
       type: typeKey,
       hp: maxHp,
@@ -200,13 +206,42 @@ export class ZombieSystem {
       armL,
       armR,
       hpBg,
-      hpFill
+      hpFill,
+      affix,
+      affixRing: null,
+      _mutated: false,
+      _bloodlustT: 0,
+      _affixApplied: false
     });
+    this.applyAffixVisual(this.zombies[this.zombies.length - 1]);
+  }
+
+  applyAffixVisual(z) {
+    if (!z.affix || z._affixApplied) return;
+    z._affixApplied = true;
+    const colors = {
+      berserk: 0xf97316,
+      regen: 0x4ade80,
+      exploder: 0xef4444,
+      armor: 0x94a3b8,
+      bloodlust: 0xbe123c
+    };
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.7, 0.85, 20),
+      new THREE.MeshBasicMaterial({ color: colors[z.affix] || 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.05;
+    z.group.add(ring);
+    z.affixRing = ring;
+    if (z.affix === 'armor') z.armor += 8;
   }
 
   damageZombie(z, amount) {
     const eff = Math.max(1, amount - z.armor);
     z.hp -= eff;
+    // Bloodlust affix: setiap damage diterima → speed up 3s
+    if (z.affix === 'bloodlust') z._bloodlustT = 3;
     // Damage floater (throttled per zombie)
     if (this.effectsSystem) {
       if (!z._floaterCd || z._floaterCd <= 0) {
@@ -253,6 +288,18 @@ export class ZombieSystem {
         }
       }
     }
+    // Elite 'exploder' affix: meledak juga (diam-diam)
+    if (z.affix === 'exploder' && this.effectsSystem) {
+      const blast = 3.0;
+      this.effectsSystem.spawnBurst(z.group.position, 0xf97316, 16, 6);
+      this.effectsSystem.spawnRing(z.group.position, 0xf97316, blast);
+      for (const other of [...this.zombies]) {
+        if (other.group.position.distanceTo(z.group.position) <= blast) {
+          other.hp -= 30;
+          if (other.hp <= 0) this.killZombie(other);
+        }
+      }
+    }
   }
 
   applySlow(z, duration = 2.0) {
@@ -288,6 +335,29 @@ export class ZombieSystem {
     const corePos = new THREE.Vector3(0, 0, 0);
 
     for (const z of this.zombies) {
+      // ===== Affix effects (N-200) =====
+      let affixSpeedMult = 1;
+      let affixDmgMult = 1;
+      if (z.affix === 'berserk') { affixSpeedMult *= 1.4; affixDmgMult *= 1.3; }
+      if (z.affix === 'regen' && z.hp < z.maxHp) {
+        z.hp = Math.min(z.maxHp, z.hp + 6 * dt);
+      }
+      if (z.affix === 'bloodlust') {
+        if (z._bloodlustT > 0) { z._bloodlustT -= dt; affixSpeedMult *= 1.5; }
+      }
+      // Spin affix ring
+      if (z.affixRing) z.affixRing.rotation.z += dt * 2;
+
+      // ===== Mutasi tengah wave (N-202) =====
+      if (!z._mutated && z.type === 'normal' && z.hp < z.maxHp * 0.3 && (this.currentWaveScale >= 10)) {
+        z._mutated = true;
+        z.speed *= 1.3;
+        z.maxHp = Math.round(z.maxHp * 1.25);
+        z.hp = z.maxHp;
+        z.bodyMat.color.setHex(0xef4444);
+        z.headMat.color.setHex(0xef4444);
+        if (this.effectsSystem) this.effectsSystem.addFloater(z.group.position, 'MUTASI', 0xef4444, 1.1);
+      }
       // Slow visual + regen
       if (z.slowTimer > 0) {
         z.slowTimer -= dt;
@@ -401,13 +471,13 @@ export class ZombieSystem {
           z.group.position.y = 0.8 + Math.abs(Math.sin(z.bobPhase)) * 0.4;
           z.group.rotation.y = Math.atan2(-pos.x, -pos.z);
           if (z.attackCooldown <= 0) {
-            onCoreHit(z.dmg * this.currentDmgMult * (this.extraDmgMult || 1));
+            onCoreHit(z.dmg * this.currentDmgMult * (this.extraDmgMult || 1) * affixDmgMult);
             z.attackCooldown = 1.0;
           }
         } else {
           // Terbang menuju inti di ketinggian
           const dir = corePos.clone().sub(pos);
-          let moveSpeed = z.speed * effSpeedMult;
+          let moveSpeed = z.speed * effSpeedMult * affixSpeedMult;
           if (z._auraSpeed) moveSpeed *= z._auraSpeed;
           dir.normalize();
           pos.addScaledVector(dir, moveSpeed * dt);
@@ -419,7 +489,7 @@ export class ZombieSystem {
         z.armL.rotation.x = Math.sin(z.bobPhase) * 0.6;
         z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.6;
         if (z.attackCooldown <= 0) {
-          const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1));
+          const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1) * affixDmgMult);
           this.wallSystem.damageSegment(blockingWall, atk);
           z.attackCooldown = 0.9;
         }
@@ -433,7 +503,7 @@ export class ZombieSystem {
           z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.6;
           z.group.rotation.y = Math.atan2(bPos.x - pos.x, bPos.z - pos.z);
           if (z.attackCooldown <= 0) {
-            const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1));
+            const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1) * affixDmgMult);
             const destroyed = this.economySystem.damageBuilding(nearbyBuilding, atk);
             if (destroyed) {
               if (this.effectsSystem) this.effectsSystem.spawnBurst(bPos, 0x94a3b8, 12, 5);
@@ -444,7 +514,7 @@ export class ZombieSystem {
         } else {
           // Bergerak menuju bangunan (barrier)
           const dir = bPos.clone().sub(pos);
-          let moveSpeed = (z.slowTimer > 0 ? z.speed * 0.45 : z.speed) * effSpeedMult;
+          let moveSpeed = (z.slowTimer > 0 ? z.speed * 0.45 : z.speed) * effSpeedMult * affixSpeedMult;
           if (z._auraSpeed) moveSpeed *= z._auraSpeed;
           dir.normalize();
           pos.addScaledVector(dir, moveSpeed * dt);
@@ -459,7 +529,7 @@ export class ZombieSystem {
         z.armL.rotation.x = Math.sin(z.bobPhase) * 0.6;
         z.armR.rotation.x = -Math.sin(z.bobPhase) * 0.6;
         if (z.attackCooldown <= 0) {
-          const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1));
+          const atk = (z.dmg * this.currentDmgMult * (this.extraDmgMult || 1) * affixDmgMult);
           if (attackTarget === 'hero') {
             if (this.heroSystem && this.heroSystem.takeDamage(atk) === 1) {
               // hero mati — kecilkan reward? tidak perlu
@@ -471,7 +541,7 @@ export class ZombieSystem {
         }
       } else {
         // Leaper: lompat mendekat
-        let moveSpeed = (z.slowTimer > 0 ? z.speed * 0.45 : z.speed) * speedMult;
+        let moveSpeed = (z.slowTimer > 0 ? z.speed * 0.45 : z.speed) * speedMult * affixSpeedMult;
         if (z._auraSpeed) moveSpeed *= z._auraSpeed;
         const toTarget = targetPos.clone().sub(pos);
         if (z.leap && targetDist <= z.leapRange) {
@@ -502,7 +572,10 @@ export class ZombieSystem {
   }
 
   clearAll() {
-    for (const z of this.zombies) this.scene.remove(z.group);
+    for (const z of this.zombies) {
+      this.scene.remove(z.group);
+      if (z.affixRing) { z.affixRing.geometry.dispose(); z.affixRing.material.dispose(); }
+    }
     this.zombies = [];
     this.spawnQueue = [];
   }
