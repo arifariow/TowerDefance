@@ -90,6 +90,8 @@ export class EconomySystem {
       }
     });
     this.buildings.push(b);
+    // Bank: tabungan (dipisah dari income pasif)
+    if (typeKey === 'bank') b.savings = 0;
     return b;
   }
 
@@ -117,6 +119,32 @@ export class EconomySystem {
 
   getUpgradeCost(b) {
     return Math.round(40 * Math.pow(1.6, b.level - 1));
+  }
+
+  // ===== Bank: tabungan & bunga (N-204) =====
+  deposit(b, amount) {
+    b.savings = (b.savings || 0) + amount;
+    return b.savings;
+  }
+  withdraw(b, amount) {
+    const avail = b.savings || 0;
+    const taken = Math.min(avail, amount);
+    b.savings = avail - taken;
+    return taken;
+  }
+  // Bunga +5% tiap pemanggilan (dipanggil ~tiap 30s dari main)
+  applyInterest(b) {
+    if (!b.savings) return 0;
+    const interest = Math.floor(b.savings * 0.05);
+    b.savings += interest;
+    return interest;
+  }
+  // Penjarahan bank (event bencana): hilang 30% tabungan
+  robBank(b) {
+    if (!b.savings) return 0;
+    const stolen = Math.floor(b.savings * 0.3);
+    b.savings -= stolen;
+    return stolen;
   }
 
   upgradeBuilding(b) {

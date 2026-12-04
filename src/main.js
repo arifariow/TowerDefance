@@ -188,6 +188,10 @@ const minimapCanvas = document.getElementById('minimap');
 const tooltipEl = document.getElementById('tooltip');
 const priorityRow = document.getElementById('priority-row');
 const priorityBtns = document.querySelectorAll('.priority-btn');
+const bankRow = document.getElementById('bank-row');
+const bankSavingsEl = document.getElementById('bank-savings');
+const btnDeposit = document.getElementById('btn-deposit');
+const btnWithdraw = document.getElementById('btn-withdraw');
 
 // ===== Tooltip statistik (hover item sidebar) =====
 function bindTooltips() {
@@ -677,6 +681,30 @@ function openInspector(entity) {
     const upgCost = economySystem.getUpgradeCost(entity);
     inspectorTitle.textContent = `${entity.name} Lv.${entity.level}`;
     inspectorStats.textContent = `HP: ${Math.ceil(entity.hp)}/${entity.maxHp} | Income: +${entity.income}/s`;
+    // Bank: tampilkan bar simpanan + deposit/withdraw
+    if (bankRow && entity.kind === 'bank') {
+      bankRow.classList.remove('hidden');
+      const refreshBank = () => {
+        bankSavingsEl.textContent = `Simpanan ${Math.floor(entity.savings || 0)}`;
+      };
+      refreshBank();
+      btnDeposit.onclick = () => {
+        if (state.gold >= 100) {
+          state.gold -= 100;
+          economySystem.deposit(entity, 100);
+          refreshBank(); updateHUD();
+        }
+      };
+      btnWithdraw.onclick = () => {
+        const taken = economySystem.withdraw(entity, 100);
+        if (taken > 0) {
+          state.gold += taken;
+          refreshBank(); updateHUD();
+        }
+      };
+    } else if (bankRow) {
+      bankRow.classList.add('hidden');
+    }
     btnUpgrade.textContent = `Upgrade ($${upgCost})`;
     btnUpgrade.onclick = () => {
       if (state.gold < upgCost) return;
@@ -737,6 +765,7 @@ function closeInspector() {
   rangeRing.visible = false;
   inspectorPanel.classList.add('hidden');
   if (priorityRow) priorityRow.classList.add('hidden');
+  if (bankRow) bankRow.classList.add('hidden');
 }
 btnCloseInspector.addEventListener('click', closeInspector);
 
@@ -1214,6 +1243,7 @@ let incomeAccum = 0;
 let povOverlayTimer = 0;
 let lastPovZombieCount = -1;
 let hitStopTimer = 0;
+let bankInterestAccum = 0;
 
 function animate(now) {
   requestAnimationFrame(animate);
@@ -1304,6 +1334,19 @@ function animate(now) {
       state.gold += inc;
       incomeAccum -= 1.0;
       updateHUD();
+    }
+    // Bunga bank (N-204): +5% tiap 30s per bank
+    bankInterestAccum += dt;
+    if (bankInterestAccum >= 30) {
+      bankInterestAccum = 0;
+      let totalInt = 0;
+      for (const b of economySystem.buildings) {
+        if (b.kind === 'bank') totalInt += economySystem.applyInterest(b);
+      }
+      if (totalInt > 0) {
+        eventBanner.textContent = `Bank memberi bunga +${totalInt} gold`;
+        sfx.eventGood();
+      }
     }
 
     zombieSystem.update(dt, (dmg) => {
