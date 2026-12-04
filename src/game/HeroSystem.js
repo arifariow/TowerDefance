@@ -8,6 +8,12 @@ export const HERO_WEAPONS = {
   rocket: { name: 'Rocket', dmg: 55, range: 17, fireRate: 1.5, color: 0xef4444, pellets: 1, aoe: 3.5 }
 };
 
+// Kelas hero (N-190): default Rifleman, opsi Tank
+export const HERO_CLASSES = {
+  rifleman: { name: 'Rifleman', hp: 100, speed: 7.5, color: 0x2563eb, kb: 0 },
+  tank: { name: 'Tank', hp: 220, speed: 5.2, color: 0x475569, kb: 3.5 }
+};
+
 /**
  * Semi-3D Defender Hero that can be clicked-to-move on the 2D map,
  * holds a customizable 3D weapon, and auto-fires at nearby zombies.
@@ -19,6 +25,7 @@ export class HeroSystem {
     this.effectsSystem = effectsSystem;
     this.wallSystem = wallSystem;
     this.weaponKey = 'rifle';
+    this.heroClass = 'rifleman';
     this.cooldown = 0;
     this.speed = 7.5;
     this.targetPos = new THREE.Vector3(0, 0, 4.5);
@@ -137,6 +144,17 @@ export class HeroSystem {
       key === 'rocket' ? 1.5 : 1.0,
       key === 'sniper' ? 1.5 : key === 'shotgun' ? 0.8 : 1.0
     );
+  }
+
+  setClass(key) {
+    if (!HERO_CLASSES[key]) return;
+    this.heroClass = key;
+    const cfg = HERO_CLASSES[key];
+    this.maxHp = cfg.hp;
+    this.hp = cfg.hp;
+    this.speed = cfg.speed;
+    // Warna torso sesuai kelas
+    this.group.children[0].material.color.setHex(cfg.color);
   }
 
   moveTo(pos) {
@@ -384,7 +402,8 @@ export class HeroSystem {
             speed: 26,
             dmg: Math.round(cfg.dmg * dmgMult),
             aoe: cfg.aoe,
-            color: cfg.color
+            color: cfg.color,
+            kb: HERO_CLASSES[this.heroClass].kb || 0
           });
         }
         if (this.weaponKey === 'rocket') sfx.shootCannon();
@@ -415,6 +434,10 @@ export class HeroSystem {
         } else {
           const r = this.zombieSystem.damageZombie(p.target, p.dmg);
           if (r > 0) onGoldEarned(r);
+          if (p.kb > 0) {
+            const away = p.target.group.position.clone().sub(this.group.position).normalize();
+            p.target.group.position.addScaledVector(away, p.kb);
+          }
         }
         this.scene.remove(p.mesh);
         this.projectiles.splice(i, 1);

@@ -5,7 +5,7 @@ import { WallSystem, WALL_COST_PER_UNIT } from './game/WallSystem.js';
 import { ZombieSystem } from './game/ZombieSystem.js';
 import { TurretSystem, TURRET_CONFIGS } from './game/TurretSystem.js';
 import { EffectsSystem } from './game/EffectsSystem.js';
-import { HeroSystem } from './game/HeroSystem.js';
+import { HeroSystem, HERO_CLASSES } from './game/HeroSystem.js';
 import { EventSystem } from './game/EventSystem.js';
 import { EconomySystem, ECONOMY_CONFIGS } from './game/EconomySystem.js';
 import { sfx } from './game/SoundFX.js';
@@ -166,6 +166,7 @@ const state = {
   timeOfDay: 0,
   dayNight: true,
   mode: 'campaign',   // 'campaign' | 'survive'
+  heroClass: 'rifleman',
   lastSurviveBonus: 0, // cegah bonus survive berulang tiap frame
 };
 
@@ -622,6 +623,16 @@ document.querySelectorAll('.weapon-btn[data-mode]').forEach((btn) => {
   });
 });
 
+document.querySelectorAll('.weapon-btn[data-heroclass]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.weapon-btn[data-heroclass]').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    heroSystem.setClass(btn.dataset.heroclass);
+    state.heroClass = btn.dataset.heroclass;
+    updateHUD();
+  });
+});
+
 document.getElementById('btn-play-lobby').addEventListener('click', () => {
   lobbyModal.classList.add('hidden');
   state.gold = DIFFICULTY[difficulty].startGold;
@@ -989,6 +1000,7 @@ document.getElementById('btn-restart').addEventListener('click', () => {
   heroSystem.ultMeter3 = 0;
   heroSystem.phalanxT = 0;
   heroSystem.overdriveT = 0;
+  heroSystem.setClass(state.heroClass || 'rifleman');
   ultTickAccum = 0;
   btnSpeed.textContent = 'x1';
   btnSpeed.style.background = '';
